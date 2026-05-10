@@ -1,0 +1,347 @@
+import { Apple, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, X } from "lucide-react";
+import type { CSSProperties } from "react";
+import type { Dispatch, SetStateAction } from "react";
+import { useRef } from "react";
+import type { ScheduleBlock as Block } from "../types";
+import type { TimerSession } from "../types";
+import {
+  calendarItemStyleResolved,
+} from "./calendarItemLayout";
+import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
+import { IconActionButton } from "./IconActionButton";
+import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
+import { blockClass, isNonPomodoroTimelineBlock } from "./blocks";
+import { clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
+import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
+import { useCalendarMoveDrag } from "./dayCalendar/useCalendarMoveDrag";
+import { useEmptySlotPopover } from "./dayCalendar/useEmptySlotPopover";
+
+export type DayCalendarView = {
+  calendarBounds: CalendarBoundsRect;
+  calendarHours: number[];
+  calendarItems: CalendarItem[];
+  calendarNowLineStyle?: CSSProperties | null;
+};
+
+export type DayCalendarEdit = {
+  editingTimelineBlockId: string | null;
+  timelineEditDraft: TimelineEditDraft;
+  setTimelineEditDraft: Dispatch<SetStateAction<TimelineEditDraft>>;
+  onBeginTimelineEdit: (block: Block) => void;
+  onSaveTimelineEdit: (block: Block) => Promise<void>;
+  onCancelTimelineEdit: () => void;
+};
+
+export type DayCalendarActions = {
+  onPlayBlock: (blockId: string) => Promise<void>;
+  onCompleteBlock: (blockId: string) => Promise<void>;
+  onRevertBlock: (blockId: string) => Promise<void>;
+  onCalendarRepeatClick: (block: Block) => Promise<void>;
+  onRemoveCalendarBlock: (block: Block) => Promise<void>;
+  onCommitCalendarMove: (item: CalendarItem, deltaMinutes: number) => Promise<void>;
+  onCommitEventResize: (block: Block, finalEndIso: string) => Promise<void>;
+  onOpenSlotAddEvent: (draft: { title: string; startHhmm: string; endHhmm: string }) => void;
+  onOpenSlotAddTask: (draft: { startHhmm: string; title: string; estimatedPomodoros: number }) => void;
+};
+
+export type DayCalendarProps = {
+  timer: TimerSession | null;
+  view: DayCalendarView;
+  edit: DayCalendarEdit;
+  actions: DayCalendarActions;
+};
+
+export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
+  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null } = view;
+  const {
+    editingTimelineBlockId,
+    timelineEditDraft,
+    setTimelineEditDraft,
+    onBeginTimelineEdit,
+    onSaveTimelineEdit,
+    onCancelTimelineEdit,
+  } = edit;
+  const {
+    onPlayBlock,
+    onCompleteBlock,
+    onRevertBlock,
+    onCalendarRepeatClick,
+    onRemoveCalendarBlock,
+    onCommitCalendarMove,
+    onCommitEventResize,
+    onOpenSlotAddEvent,
+    onOpenSlotAddTask,
+  } = actions;
+
+  const calendarGridRef = useRef<HTMLDivElement | null>(null);
+  const interactionsDisabled = Boolean(editingTimelineBlockId);
+
+  const { calendarMoveDrag, beginCalendarBlockMove } = useCalendarMoveDrag({
+    calendarGridRef,
+    calendarBounds,
+    disabled: interactionsDisabled,
+    onCommitCalendarMove,
+  });
+
+  const { calendarResize, beginCalendarEventResize } = useCalendarEventResize({
+    calendarGridRef,
+    calendarBounds,
+    disabled: interactionsDisabled,
+    onCommitEventResize,
+  });
+
+  const {
+    emptySlotPopover,
+    emptySlotBandMetrics,
+    handleCalendarGridPointerMove,
+    handleCalendarGridPointerLeave,
+    dismissEmptySlotPopover,
+  } = useEmptySlotPopover({
+    calendarGridRef,
+    calendarBounds,
+    calendarItems,
+    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null,
+  });
+
+  return (
+    <div
+      className="calendar-shell"
+      style={{ height: `${(calendarBounds.totalMinutes / 60) * HOUR_HEIGHT_PX}px` }}
+    >
+      <div className="calendar-axis">
+        {calendarHours.map((hour) => (
+          <div key={hour} className="calendar-hour" style={{ top: `${((hour - calendarBounds.startHour) * 60 / calendarBounds.totalMinutes) * 100}%` }}>
+            {formatHourLabelPlanner(hour)}
+          </div>
+        ))}
+      </div>
+      <div
+        ref={calendarGridRef}
+        className="calendar-grid"
+        onPointerMove={handleCalendarGridPointerMove}
+        onPointerLeave={handleCalendarGridPointerLeave}
+      >
+        {calendarHours.map((hour) => (
+          <div
+            key={hour}
+            className="calendar-line"
+            style={{ top: `${((hour - calendarBounds.startHour) * 60 / calendarBounds.totalMinutes) * 100}%` }}
+          />
+        ))}
+        {calendarNowLineStyle && (
+          <div className="calendar-now-line" style={calendarNowLineStyle} aria-hidden="true" />
+        )}
+        {emptySlotPopover && emptySlotBandMetrics && emptySlotBandMetrics.heightPct > 0 && (
+          <div
+            key={emptySlotPopover.sliceStartMin}
+            className="calendar-empty-slot-actions"
+            style={{
+              position: "absolute",
+              left: "0.75rem",
+              top: `${emptySlotBandMetrics.topPct}%`,
+              height: `${emptySlotBandMetrics.heightPct}%`,
+              width: "min(18rem, calc(100% - 1.5rem))",
+              zIndex: 6,
+            }}
+          >
+            <button
+              type="button"
+              className="calendar-slot-action-btn"
+              onClick={() => {
+                dismissEmptySlotPopover();
+                const start = emptySlotPopover.startHhmm;
+                const rawEnd = formatMinutesToHhmm(parseHhmmToMinutes(start) + MIN_EVENT_DURATION_MIN);
+                onOpenSlotAddEvent({
+                  title: "",
+                  startHhmm: start,
+                  endHhmm: clampEventEndTime(start, rawEnd),
+                });
+              }}
+            >
+              Add event
+            </button>
+            <button
+              type="button"
+              className="calendar-slot-action-btn"
+              onClick={() => {
+                dismissEmptySlotPopover();
+                onOpenSlotAddTask({
+                  title: "",
+                  startHhmm: emptySlotPopover.startHhmm,
+                  estimatedPomodoros: 1,
+                });
+              }}
+            >
+              Add task
+            </button>
+          </div>
+        )}
+        {calendarItems.map((item) => {
+          const block = item.block;
+          const isActive = timer?.activeBlockId === block.id || timer?.activeBlockId === item.breakBlock?.id;
+          const showResize =
+            (block.blockType === "fixed_event" || block.blockType === "recurring_event")
+            && editingTimelineBlockId !== block.id;
+          const isRecurringBlock = Boolean(block.sourceDailyRecurringId) || block.blockType === "recurring_event";
+          const repeatActive = isRecurringBlock;
+          const itemClassName = `${blockClass(block)}${item.kind === "focus-session" ? " calendar-block-session" : ""}${
+            isActive ? " active" : ""
+          }${editingTimelineBlockId === block.id ? " editing" : ""}${showResize ? " calendar-block-resizable" : ""}${
+            isRecurringBlock ? " calendar-block-is-recurring" : ""
+          }`;
+
+          return (
+            <div key={item.id} className={itemClassName} style={calendarItemStyleResolved(item, calendarBounds, calendarResize, calendarMoveDrag)}>
+              <div
+                className={`calendar-block-main${editingTimelineBlockId === block.id ? "" : " calendar-block-drag-zone"}`}
+                onPointerDown={
+                  editingTimelineBlockId === block.id
+                    ? undefined
+                    : (e) => beginCalendarBlockMove(e, item)
+                }
+                role="presentation"
+              >
+                <div className="calendar-block-header">
+                  <div className="calendar-title-row">
+                    <strong className={block.blockType === "focus" ? "calendar-block-time-range" : undefined}>
+                      {block.blockType === "focus" && (
+                        <Apple className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
+                      )}
+                      <span>{formatTime(block.startTimeIso)} - {formatTime(block.endTimeIso)}</span>
+                    </strong>
+                    {editingTimelineBlockId !== block.id && <span>{block.label}</span>}
+                  </div>
+                  <div className="calendar-actions">
+                    {item.breakBlock && (
+                      <div className="calendar-break-segment calendar-break-segment-inline">
+                        <span>{formatTime(item.breakBlock.startTimeIso)}</span>
+                        <IconActionButton
+                          ariaLabel="Play break"
+                          title="Play break"
+                          stopPointerPropagation
+                          disabled={item.breakBlock.status === "completed"}
+                          onPress={() => onPlayBlock(item.breakBlock!.id)}
+                        >
+                          <Coffee size={16} aria-hidden="true" />
+                        </IconActionButton>
+                      </div>
+                    )}
+                    {!isNonPomodoroTimelineBlock(block) && (
+                      <>
+                        <IconActionButton
+                          ariaLabel={`Play ${block.label}`}
+                          title="Play"
+                          stopPointerPropagation
+                          disabled={block.status === "completed"}
+                          onPress={() => onPlayBlock(block.id)}
+                        >
+                          <Play size={16} aria-hidden="true" />
+                        </IconActionButton>
+                        {block.status === "completed" ? (
+                          <IconActionButton
+                            ariaLabel={`Undo complete ${block.label}`}
+                            title="Undo"
+                            stopPointerPropagation
+                            onPress={() => onRevertBlock(block.id)}
+                          >
+                            <RotateCcw size={16} aria-hidden="true" />
+                          </IconActionButton>
+                        ) : (
+                          <IconActionButton
+                            ariaLabel={`Complete ${block.label}`}
+                            title="Completed"
+                            stopPointerPropagation
+                            onPress={() => onCompleteBlock(block.id)}
+                          >
+                            <Check size={16} aria-hidden="true" />
+                          </IconActionButton>
+                        )}
+                      </>
+                    )}
+                    {block.blockType !== "break" && editingTimelineBlockId !== block.id && (
+                      <>
+                        {(block.blockType === "focus" || block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
+                          <>
+                            <IconActionButton
+                              className={repeatActive ? "calendar-icon-btn calendar-repeat-on" : "calendar-icon-btn"}
+                              ariaLabel="Recurring"
+                              title="Mark as recurring for future days, or turn off if already recurring"
+                              stopPointerPropagation
+                              ariaPressed={repeatActive}
+                              onPress={() => onCalendarRepeatClick(block)}
+                            >
+                              <Repeat size={16} aria-hidden="true" />
+                            </IconActionButton>
+                            <IconActionButton
+                              className="calendar-icon-btn"
+                              ariaLabel="Remove from calendar"
+                              title="Remove from calendar"
+                              stopPointerPropagation
+                              onPress={() => onRemoveCalendarBlock(block)}
+                            >
+                              <Trash2 size={16} aria-hidden="true" />
+                            </IconActionButton>
+                          </>
+                        )}
+                        <IconActionButton
+                          className="calendar-icon-btn"
+                          ariaLabel={`Edit ${block.label}`}
+                          title="Edit"
+                          stopPointerPropagation
+                          onPress={() => onBeginTimelineEdit(block)}
+                        >
+                          <Pencil size={16} aria-hidden="true" />
+                        </IconActionButton>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {block.blockType !== "break" && editingTimelineBlockId === block.id && (
+                  <div
+                    className="calendar-edit-row"
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      value={timelineEditDraft.label}
+                      onChange={(event) => setTimelineEditDraft((current) => ({ ...current, label: event.target.value }))}
+                      aria-label="Timeline label"
+                    />
+                    <input
+                      type="time"
+                      value={timelineEditDraft.startTime}
+                      onChange={(event) => setTimelineEditDraft((current) => ({ ...current, startTime: event.target.value }))}
+                      aria-label="Timeline start time"
+                    />
+                    {(block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
+                      <input
+                        type="time"
+                        value={timelineEditDraft.endTime}
+                        onChange={(event) => setTimelineEditDraft((current) => ({ ...current, endTime: event.target.value }))}
+                        aria-label="Timeline end time"
+                      />
+                    )}
+                    <IconActionButton ariaLabel="Save timeline label" onPress={() => onSaveTimelineEdit(block)}>
+                      <Check size={16} aria-hidden="true" />
+                    </IconActionButton>
+                    <IconActionButton ariaLabel="Cancel timeline edit" onPress={onCancelTimelineEdit}>
+                      <X size={16} aria-hidden="true" />
+                    </IconActionButton>
+                  </div>
+                )}
+              </div>
+              {showResize && (
+                <div
+                  className="calendar-event-resize-handle"
+                  onPointerDown={(e) => beginCalendarEventResize(e, block)}
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label={`Resize ${block.label}`}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
