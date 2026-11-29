@@ -240,3 +240,49 @@ describe("generatePlan", () => {
     expect(focusStart < meetingStart).toBe(true);
   });
 });
+
+describe("generatePlan: recurring task windows vs events", () => {
+  const ms = (iso: string) => new Date(iso).getTime();
+  const event: FixedEvent = {
+    id: "ev", dayPlanId: "day-1", title: "event",
+    startTimeIso: "2026-11-28T08:00:00", endTimeIso: "2026-11-28T09:00:00",
+  };
+  const readingWindow: FixedEvent = {
+    id: "rec-read", dayPlanId: "day-1", title: "Read technical post",
+    startTimeIso: "2026-11-28T07:30:00", endTimeIso: "2026-11-28T09:30:00",
+  };
+
+  it("slides recurring sessions past a fixed event, keeping the pomodoro count", () => {
+    const result = generatePlan("2026-11-28", [], [event], "day-1", [readingWindow]);
+    const focusStarts = result.blocks
+      .filter((b) => b.blockType === "focus" && b.sourceDailyRecurringId === "rec-read")
+      .map((b) => ms(b.startTimeIso));
+
+    expect(focusStarts).toEqual([
+      ms("2026-11-28T07:30:00"),
+      ms("2026-11-28T09:00:00"),
+      ms("2026-11-28T09:30:00"),
+      ms("2026-11-28T10:00:00"),
+    ]);
+  });
+
+  it("slides recurring sessions past a recurring calendar event", () => {
+    const lunch: FixedEvent = { ...event, id: "lunch", title: "Lunch" };
+    const result = generatePlan("2026-11-28", [], [], "day-1", [readingWindow], [lunch]);
+    const overlapping = result.blocks.filter(
+      (b) => b.blockType === "focus"
+        && ms(b.startTimeIso) < ms(lunch.endTimeIso)
+        && ms(b.endTimeIso) > ms(lunch.startTimeIso),
+    );
+    expect(overlapping).toHaveLength(0);
+  });
+
+  it("schedules tasks around where recurring sessions actually landed", () => {
+    const result = generatePlan(
+      "2026-11-28", [makeTask("a", "Deep work", 1)], [event], "day-1", [readingWindow], [],
+      { dayStartTimeHhmm: "07:30", dayEndTimeHhmm: "19:00" },
+    );
+    const taskFocus = result.blocks.find((b) => b.sourceTaskId === "a");
+    expect(ms(taskFocus!.startTimeIso)).toBe(ms("2026-11-28T10:30:00"));
+  });
+});

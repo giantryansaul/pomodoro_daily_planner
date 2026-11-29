@@ -16,11 +16,18 @@ interface Session {
 export interface GeneratePlanOptions {
   /** ISO timestamps (same calendar day as `dateIso`) for the first focus block of each task id. */
   preferredFirstFocusStartIsoByTaskId?: Record<string, string>;
+  /** Time already taken by blocks kept from a previous plan (completed work, the active timer block). */
+  occupiedRanges?: Array<{ startTimeIso: string; endTimeIso: string }>;
 }
 
 interface Window {
   start: Date;
   end: Date;
+}
+
+interface BusyRange {
+  startMs: number;
+  endMs: number;
 }
 
 interface PlannerWindow {
@@ -40,16 +47,16 @@ function makeIsoAtDate(dateIso: string, timeHHMM: string): string {
   return `${dateIso}T${timeHHMM}:00`;
 }
 
-function buildWindows(dateIso: string, events: FixedEvent[], window: PlannerWindow): Window[] {
+function buildWindows(dateIso: string, busy: BusyRange[], window: PlannerWindow): Window[] {
   const dayStart = new Date(makeIsoAtDate(dateIso, window.dayStartTimeHhmm ?? "07:00"));
   const dayEnd = new Date(makeIsoAtDate(dateIso, window.dayEndTimeHhmm ?? "22:00"));
-  const sortedEvents = [...events].sort((a, b) => timeValue(a.startTimeIso) - timeValue(b.startTimeIso));
+  const sortedBusy = [...busy].sort((a, b) => a.startMs - b.startMs);
   const windows: Window[] = [];
   let cursor = dayStart;
 
-  for (const event of sortedEvents) {
-    const eventStart = new Date(event.startTimeIso);
-    const eventEnd = new Date(event.endTimeIso);
+  for (const range of sortedBusy) {
+    const eventStart = new Date(range.startMs);
+    const eventEnd = new Date(range.endMs);
     if (eventStart > cursor) {
       windows.push({ start: cursor, end: eventStart });
     }
@@ -119,15 +126,37 @@ function addRecurringCalendarEventBlocks(events: FixedEvent[], dayPlanId: string
     });
 }
 
-/** Full 25+5 pomodoro pairs inside each recurring window; remainder shorter than one session is omitted. */
-function addRecurringFocusBreakSessions(recurring: FixedEvent[], dayPlanId: string, blocks: ScheduleBlock[]): void {
+/** End of the first busy range overlapping [startMs, endMs), or null when the slot is free. */
+function firstOverlapEndMs(busy: BusyRange[], startMs: number, endMs: number): number | null {
+  const hit = busy.find((range) => range.startMs < endMs && range.endMs > startMs);
+  return hit ? hit.endMs : null;
+}
+
+/**
+ * Full 25+5 pomodoro pairs for each recurring window (remainder shorter than one session is omitted).
+ * Sessions that would overlap a busy range (events, earlier recurring sessions) slide past it, so the
+ * pomodoro count is kept. Each placed session is appended to `busy`.
+ */
+function addRecurringFocusBreakSessions(
+  recurring: FixedEvent[],
+  dayPlanId: string,
+  blocks: ScheduleBlock[],
+  busy: BusyRange[],
+): void {
   recurring
     .sort((a, b) => timeValue(a.startTimeIso) - timeValue(b.startTimeIso))
     .forEach((item) => {
       const dailyRecurringId = item.id;
+      const sessionCount = Math.floor(
+        (timeValue(item.endTimeIso) - timeValue(item.startTimeIso)) / (FOCUS_SESSION_MINUTES * 60_000),
+      );
       let cursor = new Date(item.startTimeIso);
-      const slotEnd = new Date(item.endTimeIso);
-      while (cursor.getTime() + FOCUS_SESSION_MINUTES * 60_000 <= slotEnd.getTime()) {
+      for (let placed = 0; placed < sessionCount; placed += 1) {
+        let overlapEnd = firstOverlapEndMs(busy, cursor.getTime(), addMinutes(cursor, FOCUS_SESSION_MINUTES).getTime());
+        while (overlapEnd !== null) {
+          cursor = new Date(overlapEnd);
+          overlapEnd = firstOverlapEndMs(busy, cursor.getTime(), addMinutes(cursor, FOCUS_SESSION_MINUTES).getTime());
+        }
         const focusEnd = addMinutes(cursor, FOCUS_MINUTES);
         const breakEnd = addMinutes(focusEnd, BREAK_MINUTES);
         blocks.push({
@@ -156,6 +185,7 @@ function addRecurringFocusBreakSessions(recurring: FixedEvent[], dayPlanId: stri
           sequenceIndex: blocks.length + 1,
           status: "planned",
         });
+        busy.push({ startMs: cursor.getTime(), endMs: breakEnd.getTime() });
         cursor = breakEnd;
       }
     });
@@ -309,13 +339,15 @@ export function generatePlan(
 ): PlannerResult {
   const plannedBlocks: ScheduleBlock[] = [];
   const unscheduledTasks: UnscheduledTask[] = [];
-  const busyEvents = [...fixedEvents, ...recurringTaskWindows, ...recurringCalendarEvents];
-  const freeWindows = buildWindows(dateIso, busyEvents, window);
+  // Events are immovable; recurring task sessions flow around them, then tasks fill what is left.
+  const busy: BusyRange[] = [...fixedEvents, ...recurringCalendarEvents, ...(options?.occupiedRanges ?? [])]
+    .map((range) => ({ startMs: timeValue(range.startTimeIso), endMs: timeValue(range.endTimeIso) }));
   const taskSessions = expandSessions(tasks);
 
   addFixedEventBlocks(fixedEvents, dayPlanId, plannedBlocks);
   addRecurringCalendarEventBlocks(recurringCalendarEvents, dayPlanId, plannedBlocks);
-  addRecurringFocusBreakSessions(recurringTaskWindows, dayPlanId, plannedBlocks);
+  addRecurringFocusBreakSessions(recurringTaskWindows, dayPlanId, plannedBlocks, busy);
+  const freeWindows = buildWindows(dateIso, busy, window);
 
   for (const session of taskSessions) {
     scheduleFocusAndBreak(session, freeWindows, dayPlanId, plannedBlocks, unscheduledTasks, options);
