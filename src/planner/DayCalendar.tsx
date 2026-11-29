@@ -1,4 +1,4 @@
-import { Apple, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, X } from "lucide-react";
+import { Apple, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, X } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useRef } from "react";
@@ -203,9 +203,12 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
               >
                 <div className="calendar-block-header">
                   <div className="calendar-title-row">
-                    <strong className={block.blockType === "focus" ? "calendar-block-time-range" : undefined}>
+                    <strong className={block.blockType === "break" ? undefined : "calendar-block-time-range"}>
                       {block.blockType === "focus" && (
                         <Apple className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
+                      )}
+                      {(block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
+                        <CalendarDays className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
                       )}
                       <span>{formatTime(block.startTimeIso)} - {formatTime(block.endTimeIso)}</span>
                     </strong>

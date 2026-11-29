@@ -1,7 +1,8 @@
 :root {
   --schedule-rail-width: 360px;
 
-  /* Focus + recurring: same cool family (blue → indigo). Events: warm, clearly separate. */
+  /* Color = kind: tasks/focus are cool (blue → indigo), every event (one-off or recurring) is warm.
+     Recurrence is shown by the repeat icon, never by color. */
   --type-focus: #4f7ae8;
   --type-focus-deep: #2f5ac4;
   --type-break: #0d9488;
@@ -288,6 +289,16 @@ body {
 
 .timeline-event-row .timeline-task-list-main {
   gap: 0.2rem;
+}
+
+.timeline-task-list-row.timeline-event-row {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.timeline-event-row .timeline-task-title,
+.timeline-event-row .timeline-task-title.is-recurring:not(.is-completed) {
+  color: var(--timeline-calendar-ink);
 }
 
 .timeline-task-actions {
@@ -775,10 +786,10 @@ ol {
 }
 
 .calendar-block-recurring {
-  background: var(--timeline-recurring-bg);
-  border-color: var(--timeline-recurring-border);
-  color: var(--timeline-recurring-ink);
-  box-shadow: 0 4px 14px rgb(99 102 241 / 14%);
+  background: var(--timeline-calendar-bg);
+  border-color: var(--timeline-calendar-border);
+  color: var(--timeline-calendar-ink);
+  box-shadow: 0 4px 14px rgb(251 146 60 / 14%);
 }
 
 .calendar-block-recurring-focus {
@@ -788,7 +799,7 @@ ol {
   box-shadow: 0 4px 14px rgb(79 70 229 / 18%);
 }
 
-.calendar-block-is-recurring {
+.calendar-block-recurring-focus.calendar-block-is-recurring {
   outline: 2px solid rgb(129 140 248 / 55%);
   outline-offset: 0;
 }
@@ -900,7 +911,7 @@ ol {
 
 .calendar-block-recurring .calendar-title-row strong,
 .calendar-block-recurring .calendar-title-row span {
-  color: var(--timeline-recurring-ink);
+  color: var(--timeline-calendar-ink);
 }
 
 .calendar-block-recurring-focus .calendar-title-row strong,
@@ -1049,10 +1060,6 @@ ol {
 }
 
 /* Calendar: drag, resize, empty-slot popover, slot modals */
-.calendar-block-resizable {
-  justify-content: flex-start;
-  padding-bottom: 0.25rem;
-}
 
 .calendar-block-main.calendar-block-drag-zone {
   cursor: grab;
@@ -1067,9 +1074,12 @@ ol {
 }
 
 .calendar-event-resize-handle {
-  flex: 0 0 10px;
-  min-height: 10px;
-  margin: 0.2rem -0.5rem 0;
+  /* Overlay on the bottom edge so it doesn't push the card's content off-center. */
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
   border-radius: 0 0 10px 10px;
   cursor: ns-resize;
   touch-action: none;
