@@ -8,6 +8,7 @@ import {
   PLANNER_DATE_ISO,
   TIME_OPTIONS,
 } from "../planner/constants";
+import { newClientId } from "../planner/ids";
 import { normalizeRecurring } from "../planner/recurring";
 import { sortByStartTime } from "../planner/blocks";
 import { mapStoreEventsToClientRows, mapStoreTasksToClientRows } from "../planner/bootstrapMappers";
