@@ -20,8 +20,9 @@ Generate a deterministic daily timeline that places focus and break blocks aroun
 ## Deterministic algorithm
 
 1. Normalize and validate inputs.
-2. Build occupied timeline from fixed events (sorted by start time).
-3. Compute free windows between planning start/end and fixed events.
+2. Build occupied timeline from fixed events, recurring calendar events, and any blocks kept from a previous plan (completed work, the active timer block).
+3. Place recurring task sessions: each recurring window keeps its pomodoro count (window length / 30m). A session that would overlap an occupied range slides to the end of that range, so `07:30 x4` with an `08:00-09:00` event becomes `07:30, 09:00, 09:30, 10:00`. Each placed session joins the occupied timeline.
+3a. Compute free windows between planning start/end and the occupied timeline.
 4. Expand each task into required focus sessions:
    - If `estimated_pomodoros` exists, use that count.
    - If missing, default to one focus session.
@@ -80,7 +81,9 @@ Normalization requirements:
 ## Timer coupling rules
 
 - Planner output is immutable once execution starts unless the user regenerates the plan.
-- Regeneration replaces only future `planned` blocks; completed history is preserved by `dayStore.generatePlan`.
+- Regeneration (`dayStore.generatePlan` / `dayStore.regenerateTimeline`) replaces only `planned` blocks. Completed blocks and the timer's active block (with its paired break) are kept in place and treated as occupied.
+- Completed tasks and completed recurring items are not planned again; pomodoros already covered by a kept active block are subtracted from the task's count.
+- Only **Reset Day** (`dayStore.resetAndGenerate`) clears completions and the timer, and it asks for confirmation.
 - The currently active/running block is never deleted during regeneration in v1.
 - If a regenerated timeline conflicts with the current active block timing, the regeneration flow must return an explicit conflict and require user action (skip/complete/pause and retry).
 - The timer reads its active block id from the day bundle's `timerSession` and the ordered blocks from the same bundle's `timeline` array.

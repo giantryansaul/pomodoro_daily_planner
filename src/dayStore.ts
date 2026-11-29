@@ -336,18 +336,30 @@ function dailyRecurringToFixedEvent(dateIso: string, dayPlanId: string, item: Da
   };
 }
 
-function replacePlannedTimeline(bundle: DayBundle, newPlannedBlocks: ScheduleBlock[]): void {
-  const completedBlocks = bundle.timeline.filter((block) => block.status !== "planned");
-  const removedPlannedIds = new Set(
-    bundle.timeline.filter((block) => block.status === "planned").map((block) => block.id),
+/**
+ * Blocks that survive a re-plan: anything not `planned` (completed work) plus the block the timer
+ * is on, with its paired break, so a running or paused pomodoro is never pulled out from under the user.
+ */
+function blocksKeptAcrossReplan(bundle: DayBundle): ScheduleBlock[] {
+  const activeId = bundle.timerSession.activeBlockId;
+  const active = activeId ? bundle.timeline.find((block) => block.id === activeId) : undefined;
+  const activePairedBreak = active?.blockType === "focus"
+    ? bundle.timeline.find((block) => block.blockType === "break" && block.startTimeIso === active.endTimeIso)
+    : undefined;
+  return bundle.timeline.filter(
+    (block) => block.status !== "planned" || block === active || block === activePairedBreak,
   );
-  if (bundle.timerSession.activeBlockId && removedPlannedIds.has(bundle.timerSession.activeBlockId)) {
+}
+
+function replacePlannedTimeline(bundle: DayBundle, keptBlocks: ScheduleBlock[], newPlannedBlocks: ScheduleBlock[]): void {
+  const keptIds = new Set(keptBlocks.map((block) => block.id));
+  if (bundle.timerSession.activeBlockId && !keptIds.has(bundle.timerSession.activeBlockId)) {
     bundle.timerSession = {
       ...bundle.timerSession,
       activeBlockId: null,
     };
   }
-  bundle.timeline = [...completedBlocks, ...newPlannedBlocks];
+  bundle.timeline = [...keptBlocks, ...newPlannedBlocks];
 }
 
 function generateAndPersist(
@@ -355,28 +367,50 @@ function generateAndPersist(
   plannerWindow: PlannerWindowInput,
   planOptions?: GeneratePlanOptions,
 ): PlannerResult {
+  const keptBlocks = blocksKeptAcrossReplan(bundle);
+  const keptPlannedFocusCount = (matches: (block: ScheduleBlock) => boolean): number =>
+    keptBlocks.filter((block) => block.status === "planned" && block.blockType === "focus" && matches(block)).length;
+
+  // Completed work is already on the timeline; only plan what is left.
+  const tasksToPlan: Task[] = bundle.tasks
+    .filter((task) => task.status !== "completed")
+    .map((task) => ({
+      ...task,
+      estimatedPomodoros:
+        Math.max(1, task.estimatedPomodoros ?? 1) - keptPlannedFocusCount((block) => block.sourceTaskId === task.id),
+    }))
+    .filter((task) => task.estimatedPomodoros > 0);
+
+  const keptEventIds = new Set(keptBlocks.map((block) => block.sourceEventId).filter(Boolean));
+  const fixedEventsToPlan = bundle.fixedEvents.filter((event) => !keptEventIds.has(event.id));
+
   const recurringTaskWindows: FixedEvent[] = [];
   const recurringCalendarEvents: FixedEvent[] = [];
   for (const item of bundle.dailyRecurring) {
+    if (item.isCompleted) continue;
     const fe = dailyRecurringToFixedEvent(bundle.dateIso, bundle.id, item);
     if (!fe) continue;
     if (item.kind === "calendar_event") {
+      if (keptBlocks.some((block) => block.sourceDailyRecurringId === item.id)) continue;
       recurringCalendarEvents.push(fe);
     } else {
-      recurringTaskWindows.push(fe);
+      const alreadyKept = keptPlannedFocusCount((block) => block.sourceDailyRecurringId === item.id);
+      const shortenedEnd = new Date(fe.endTimeIso).getTime() - alreadyKept * FOCUS_SESSION_MINUTES * 60_000;
+      if (shortenedEnd <= new Date(fe.startTimeIso).getTime()) continue;
+      recurringTaskWindows.push({ ...fe, endTimeIso: new Date(shortenedEnd).toISOString() });
     }
   }
   const result = generatePlan(
     bundle.dateIso,
-    bundle.tasks,
-    bundle.fixedEvents,
+    tasksToPlan,
+    fixedEventsToPlan,
     bundle.id,
     recurringTaskWindows,
     recurringCalendarEvents,
     parsePlannerWindow(plannerWindow),
-    planOptions,
+    { ...planOptions, occupiedRanges: keptBlocks },
   );
-  replacePlannedTimeline(bundle, result.blocks);
+  replacePlannedTimeline(bundle, keptBlocks, result.blocks);
   writeDayBundle(bundle);
   return result;
 }
@@ -968,6 +1002,12 @@ export const dayStore = {
   },
 
   async generatePlan(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+    const bundle = loadOrCreateDayBundle(dateIso);
+    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+  },
+
+  /** Rebuilds planned blocks around existing progress; unlike `resetAndGenerate`, never clears completions or the timer. */
+  async regenerateTimeline(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
     const bundle = loadOrCreateDayBundle(dateIso);
     return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
   },

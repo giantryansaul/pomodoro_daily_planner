@@ -163,7 +163,7 @@ export function usePlannerDayState(
   }, []);
 
   const runDayRebuild = useCallback(async (
-    endpoint: "generate-plan" | "reset-and-generate",
+    endpoint: "generate-plan" | "regenerate" | "reset-and-generate",
     setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
     clearTimelineEdit: () => void,
   ): Promise<void> => {
@@ -171,7 +171,9 @@ export function usePlannerDayState(
     const planData =
       endpoint === "reset-and-generate"
         ? await dayStore.resetAndGenerate(PLANNER_DATE_ISO, plannerWindow)
-        : await dayStore.generatePlan(PLANNER_DATE_ISO, plannerWindow);
+        : endpoint === "regenerate"
+          ? await dayStore.regenerateTimeline(PLANNER_DATE_ISO, plannerWindow)
+          : await dayStore.generatePlan(PLANNER_DATE_ISO, plannerWindow);
     setUnscheduledCount(planData.unscheduledTasks.length);
     const [timelineData, recurringData, timerData] = await Promise.all([
       dayStore.getTimeline(PLANNER_DATE_ISO),
@@ -190,7 +192,7 @@ export function usePlannerDayState(
     setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
     clearTimelineEdit: () => void,
   ): Promise<void> => {
-    await runDayRebuild("reset-and-generate", setTimerInner, clearTimelineEdit);
+    await runDayRebuild("regenerate", setTimerInner, clearTimelineEdit);
   }, [runDayRebuild]);
 
   const resetDay = useCallback(async (
