@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "Pom Day morning planner web app (frontend-only, localStorage-backed)",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

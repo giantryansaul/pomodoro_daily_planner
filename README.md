@@ -25,6 +25,15 @@ Open the URL Vite prints (default `http://localhost:5173`). On first load the ap
 - `npm run lint` — ESLint over `src/`.
 - `npm run test` — Vitest run of the planner unit tests.
 
+## Deploying
+
+Hosted on Vercel (Hobby plan, free, so no ads; see [ADR 0001](docs/adr/0001-host-on-vercel-hobby-without-ads.md)). Vercel builds from GitHub: every push to `main` deploys to production, and every other branch gets a preview URL. Vercel detects Vite automatically (`npm run build`, output `dist/`). Node is pinned to 22 via `engines` in `package.json`.
+
+One-time setup:
+
+1. In the Vercel dashboard: **Add New… → Project**, import `giantryansaul/pomodoro_daily_planner`, keep the detected Vite settings, deploy.
+2. Custom domain: **Project → Settings → Domains → Add**, then create the DNS records Vercel shows at your registrar (or buy the domain through Vercel, which sets DNS for you).
+
 ## Where the data lives
 
 All state is in `window.localStorage` under these keys:
