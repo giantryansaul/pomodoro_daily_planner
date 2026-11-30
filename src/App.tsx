@@ -1,13 +1,10 @@
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { buildCalendarItems, countTimelineConflicts } from "./planner/calendar";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
-import {
-  PLANNER_DATE_ISO,
-  TIME_OPTIONS,
-} from "./planner/constants";
+import { PLANNER_DATE_ISO } from "./planner/constants";
 import { DayCalendar } from "./planner/DayCalendar";
 import {
   sortByStartTime,
@@ -15,7 +12,6 @@ import {
 import { TimerColumn } from "./planner/TimerColumn";
 import type { TimerCardVariant } from "./planner/types";
 import {
-  formatSelectTime,
   minutesFromDayStart,
   parseHhmmToMinutes,
 } from "./planner/time";
@@ -23,10 +19,13 @@ import type { TimerSession } from "./types";
 import { usePlannerDayState } from "./hooks/usePlannerDayState";
 import { useTimerControls } from "./hooks/useTimerControls";
 import { useTimelineActions } from "./hooks/useTimelineActions";
+import { OptionsMenu } from "./OptionsMenu";
+import { useTheme } from "./theme";
 
 function App() {
   const [timer, setTimer] = useState<TimerSession | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const { theme, setTheme } = useTheme();
 
   const [slotAddEventOpen, setSlotAddEventOpen] = useState<{ startHhmm: string; endHhmm: string; title: string } | null>(null);
   const [slotAddTaskOpen, setSlotAddTaskOpen] = useState<{
@@ -100,47 +99,14 @@ function App() {
     <main className="app">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Pomodoro Daily Planner</p>
+          <p className="eyebrow">Pom Day</p>
           <h1>{planner.dateParts.dateText}</h1>
         </div>
-        <div className="weekday-badge">{planner.dateParts.weekday}</div>
+        <p className="app-weekday">{planner.dateParts.weekday}</p>
       </header>
 
       <section className="execution">
           <div className="timeline panel">
-            <div className="section-heading timeline-options-banner" aria-labelledby="timeline-options-heading">
-              <h2 id="timeline-options-heading" className="timeline-options-title">Options</h2>
-              <div className="timeline-options-toolbar">
-                <div className="day-boundary-fields day-boundary-fields--toolbar">
-                  <label>
-                    <span>Day Start</span>
-                    <select value={planner.dayStartTime} onChange={(event) => planner.handleDayStartTimeChange(event.target.value)} aria-label="Day start time">
-                      {TIME_OPTIONS.map((time) => (
-                        <option key={time} value={time}>{formatSelectTime(PLANNER_DATE_ISO, time)}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Day End</span>
-                    <select value={planner.dayEndTime} onChange={(event) => planner.handleDayEndTimeChange(event.target.value)} aria-label="Day end time">
-                      {planner.dayEndOptions.map((time) => (
-                        <option key={time} value={time}>{formatSelectTime(PLANNER_DATE_ISO, time)}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                <div className="section-actions timeline-options-actions">
-                  <button type="button" onClick={() => void planner.resetDay(setTimer, timelineActions.clearTimelineEdit)}>
-                    <RotateCcw size={18} aria-hidden="true" />
-                    <span>Reset Day</span>
-                  </button>
-                  <button type="button" onClick={() => void planner.clearDay(setTimer, timelineActions.clearTimelineEdit)}>
-                    <Trash2 size={18} aria-hidden="true" />
-                    <span>Clear Day</span>
-                  </button>
-                </div>
-              </div>
-            </div>
             {planner.unscheduledCount > 0 && <p className="warning">{planner.unscheduledCount} tasks could not be fully scheduled.</p>}
             {timelineConflictCount > 0 && (
               <div className="conflict-banner">
@@ -225,6 +191,18 @@ function App() {
           />
 
         </section>
+
+      <OptionsMenu
+        dayStartTime={planner.dayStartTime}
+        dayEndTime={planner.dayEndTime}
+        dayEndOptions={planner.dayEndOptions}
+        onDayStartTimeChange={planner.handleDayStartTimeChange}
+        onDayEndTimeChange={planner.handleDayEndTimeChange}
+        theme={theme}
+        onThemeChange={setTheme}
+        onResetDay={() => void planner.resetDay(setTimer, timelineActions.clearTimelineEdit)}
+        onClearDay={() => void planner.clearDay(setTimer, timelineActions.clearTimelineEdit)}
+      />
     </main>
   );
 }

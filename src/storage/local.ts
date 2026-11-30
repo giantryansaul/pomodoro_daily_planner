@@ -44,5 +44,6 @@ export const StorageKeys = {
   schemaVersion: SCHEMA_VERSION_KEY,
   dayBoundaryDefaults: "pomDay.dayBoundaryDefaults",
   recurringTemplates: "pomDay.recurringTemplates",
+  theme: "pomDay.theme",
   day: (dateIso: string): string => `pomDay.day.${dateIso}`,
 } as const;
