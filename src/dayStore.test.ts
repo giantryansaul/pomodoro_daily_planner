@@ -205,3 +205,98 @@ describe("dayStore keeps tasks where they were placed (#7)", () => {
     expect(start! < "15:00").toBe(true);
   });
 });
+
+describe("dayStore storage behaviour", () => {
+  beforeEach(() => storage.clear());
+
+  it("seeds day boundary defaults and the four recurring templates on first run", async () => {
+    expect(await dayStore.getDayBoundaryDefaults()).toEqual({ dayStartTimeHhmm: "07:00", dayEndTimeHhmm: "19:00" });
+    const { recurring } = await dayStore.getRecurring(DAY);
+    expect(recurring.map((r) => r.titleSnapshot)).toEqual(["Inbox zero", "Read technical post", "Exercise", "Lunch"]);
+    expect(recurring.find((r) => r.titleSnapshot === "Lunch")?.kind).toBe("calendar_event");
+  });
+
+  it("replaceTasks clears sourceTaskId from existing timeline blocks", async () => {
+    await planWithTasks();
+    const { tasks } = await dayStore.getTasks(DAY);
+    const oldIds = new Set(tasks.map((t) => t.id));
+
+    await dayStore.replaceTasks(DAY, [{ title: "Fresh", estimatedPomodoros: 1 }]);
+
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.some((b) => b.sourceTaskId && oldIds.has(b.sourceTaskId))).toBe(false);
+  });
+
+  it("replaceEvents drops duplicates by title, start and end", async () => {
+    const meeting = { title: "Standup", startTimeIso: `${DAY}T09:00:00`, endTimeIso: `${DAY}T09:30:00` };
+    await dayStore.replaceEvents(DAY, [meeting, { ...meeting, title: "  Standup " }, { ...meeting, endTimeIso: `${DAY}T10:00:00` }]);
+    const { events } = await dayStore.getEvents(DAY);
+    expect(events).toHaveLength(2);
+  });
+
+  it("generatePlan keeps completed blocks and only replaces planned ones", async () => {
+    await planWithTasks();
+    const [reportBlock] = await focusBlocksFor("Write report");
+    await dayStore.markBlockCompleted(DAY, reportBlock!.id);
+    const before = await dayStore.getTimeline(DAY);
+    const plannedBefore = new Set(before.blocks.filter((b) => b.status === "planned").map((b) => b.id));
+
+    await dayStore.generatePlan(DAY, WINDOW);
+
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.find((b) => b.id === reportBlock!.id)?.status).toBe("completed");
+    expect(blocks.filter((b) => plannedBefore.has(b.id))).toEqual([]);
+  });
+
+  it("resetAndGenerate clears task statuses, recurring completions and the timer", async () => {
+    await planWithTasks();
+    const [reportBlock] = await focusBlocksFor("Write report");
+    await dayStore.markBlockCompleted(DAY, reportBlock!.id);
+    const { recurring } = await dayStore.getRecurring(DAY);
+    await dayStore.setRecurringCompletion(DAY, recurring[0]!.id, true);
+    await dayStore.upsertTimerSession(DAY, { activeBlockId: reportBlock!.id, state: "running", elapsedSeconds: 60 });
+
+    await dayStore.resetAndGenerate(DAY, WINDOW);
+
+    const [{ tasks }, after, { session }, { blocks }] = await Promise.all([
+      dayStore.getTasks(DAY),
+      dayStore.getRecurring(DAY),
+      dayStore.getTimerSession(DAY),
+      dayStore.getTimeline(DAY),
+    ]);
+    expect(tasks.every((t) => t.status === "pending")).toBe(true);
+    expect(after.recurring.every((r) => !r.isCompleted)).toBe(true);
+    expect(session).toMatchObject({ activeBlockId: null, state: "idle", elapsedSeconds: 0 });
+    expect(blocks.every((b) => b.status === "planned")).toBe(true);
+  });
+
+  it("clearDay empties the day and re-materializes recurring from active templates", async () => {
+    await planWithTasks();
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Meeting", startTimeIso: `${DAY}T10:00:00`, endTimeIso: `${DAY}T11:00:00` },
+      WINDOW,
+    );
+    const { recurring } = await dayStore.getRecurring(DAY);
+    await dayStore.setRecurringCompletion(DAY, recurring[0]!.id, true);
+
+    const cleared = await dayStore.clearDay(DAY);
+
+    expect(cleared.tasks).toEqual([]);
+    expect(cleared.events).toEqual([]);
+    expect(cleared.timeline).toEqual([]);
+    expect(cleared.recurring.map((r) => r.titleSnapshot)).toEqual(recurring.map((r) => r.titleSnapshot));
+    expect(cleared.recurring.every((r) => !r.isCompleted)).toBe(true);
+  });
+
+  it("markBlockCompleted completes the block and its source task", async () => {
+    await planWithTasks();
+    const [reviewBlock] = await focusBlocksFor("Review PR");
+
+    await dayStore.markBlockCompleted(DAY, reviewBlock!.id);
+
+    const [{ tasks }, { blocks }] = await Promise.all([dayStore.getTasks(DAY), dayStore.getTimeline(DAY)]);
+    expect(blocks.find((b) => b.id === reviewBlock!.id)?.status).toBe("completed");
+    expect(tasks.find((t) => t.title === "Review PR")?.status).toBe("completed");
+  });
+});
