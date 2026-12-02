@@ -1,8 +1,17 @@
+/** The local calendar day (YYYY-MM-DD) of `date`; `toISOString` would give the UTC day, which is tomorrow on US evenings. */
+export function localDateIso(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 /**
  * Calendar day string (YYYY-MM-DD) for planner UI and `dayStore` calls.
  * Evaluated once at module load (same semantics as the legacy `today` const); not suitable for multi-day navigation without refactor.
  */
-export const PLANNER_DATE_ISO = new Date().toISOString().slice(0, 10);
+export const PLANNER_DATE_ISO = localDateIso(new Date());
 
 export const DEFAULT_DAY_START_TIME = "07:00";
 export const DEFAULT_DAY_END_TIME = "19:00";
