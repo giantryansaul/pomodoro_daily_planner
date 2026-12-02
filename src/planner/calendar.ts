@@ -1,50 +1,50 @@
 import type { ScheduleBlock as Block } from "../types";
 import { TIME_OPTIONS } from "./constants";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
-import { blockEndMs, blockStartMs, blocksAreAdjacent, rangesOverlap, sortByStartTime } from "./blocks";
+import { blockEndMs, blockStartMs, blocksAreAdjacent, rangesOverlap } from "./blocks";
 import { minutesFromDayStart, parseHhmmToMinutes } from "./time";
 
 export type { CalendarBoundsRect, CalendarItem } from "./types";
 
-function assignMeetingLanes(events: Block[]): Map<string, { laneIndex: number; laneCount: number }> {
-  const laneMap = new Map<string, { laneIndex: number; laneCount: number }>();
-  const sortedEvents = sortByStartTime(events);
-  let group: Block[] = [];
+/**
+ * Splits overlapping calendar items into side-by-side lanes so none is painted over another.
+ * Items that overlap nothing keep the full width.
+ */
+function assignLanes(items: CalendarItem[]): CalendarItem[] {
+  const sorted = [...items].sort((a, b) => blockStartMs(a.block) - blockStartMs(b.block));
+  const laneById = new Map<string, { laneIndex: number; laneCount: number }>();
+  let group: CalendarItem[] = [];
   let groupEnd = 0;
 
   function flushGroup(): void {
-    if (group.length === 0) return;
     const laneEnds: number[] = [];
-    const assignments = new Map<string, number>();
-    for (const eventBlock of group) {
-      const reusableLane = laneEnds.findIndex((laneEnd) => laneEnd <= blockStartMs(eventBlock));
+    const laneIndexById = new Map<string, number>();
+    for (const item of group) {
+      const reusableLane = laneEnds.findIndex((laneEnd) => laneEnd <= blockStartMs(item.block));
       const laneIndex = reusableLane === -1 ? laneEnds.length : reusableLane;
-      laneEnds[laneIndex] = blockEndMs(eventBlock);
-      assignments.set(eventBlock.id, laneIndex);
+      laneEnds[laneIndex] = calendarItemEndMs(item);
+      laneIndexById.set(item.id, laneIndex);
     }
     const laneCount = Math.max(1, laneEnds.length);
-    for (const eventBlock of group) {
-      laneMap.set(eventBlock.id, { laneIndex: assignments.get(eventBlock.id) ?? 0, laneCount });
+    for (const item of group) {
+      laneById.set(item.id, { laneIndex: laneIndexById.get(item.id) ?? 0, laneCount });
     }
     group = [];
     groupEnd = 0;
   }
 
-  for (const eventBlock of sortedEvents) {
-    if (group.length > 0 && blockStartMs(eventBlock) >= groupEnd) {
-      flushGroup();
-    }
-    group.push(eventBlock);
-    groupEnd = Math.max(groupEnd, blockEndMs(eventBlock));
+  for (const item of sorted) {
+    if (group.length > 0 && blockStartMs(item.block) >= groupEnd) flushGroup();
+    group.push(item);
+    groupEnd = Math.max(groupEnd, calendarItemEndMs(item));
   }
   flushGroup();
 
-  return laneMap;
+  return items.map((item) => ({ ...item, ...(laneById.get(item.id) ?? { laneIndex: 0, laneCount: 1 }) }));
 }
 
 export function buildCalendarItems(blocks: Block[]): CalendarItem[] {
   const consumedBreakIds = new Set<string>();
-  const eventLaneMap = assignMeetingLanes(blocks.filter((block) => block.blockType === "fixed_event" || block.blockType === "recurring_event"));
   const calendarItems: CalendarItem[] = [];
 
   blocks.forEach((block, index) => {
@@ -60,27 +60,33 @@ export function buildCalendarItems(blocks: Block[]): CalendarItem[] {
       return;
     }
     if (block.blockType === "fixed_event" || block.blockType === "recurring_event") {
-      const lane = eventLaneMap.get(block.id) ?? { laneIndex: 0, laneCount: 1 };
-      calendarItems.push({ id: block.id, block, kind: "fixed_event", ...lane });
+      calendarItems.push({ id: block.id, block, kind: "fixed_event", laneIndex: 0, laneCount: 1 });
       return;
     }
   });
 
-  return calendarItems;
+  return assignLanes(calendarItems);
 }
 
 export function calendarItemEndMs(item: CalendarItem): number {
   return item.breakBlock ? blockEndMs(item.breakBlock) : blockEndMs(item.block);
 }
 
-export function countTimelineConflicts(items: CalendarItem[]): number {
-  let conflictCount = 0;
+/** One problem on the timeline: two items sharing time, or (with `other` null) an item that ends before it starts. */
+export type TimelineConflict = { item: CalendarItem; other: CalendarItem | null };
+
+/**
+ * Focus sessions that overlap an event or another focus session, plus items with an empty or inverted
+ * time range. Events overlapping each other are allowed (double-booked meetings are the user's call).
+ */
+export function findTimelineConflicts(items: CalendarItem[]): TimelineConflict[] {
+  const conflicts: TimelineConflict[] = [];
   const focusSessions = items.filter((item) => item.kind === "focus-session");
   const meetings = items.filter((item) => item.kind === "fixed_event");
 
   for (const item of items) {
     if (blockStartMs(item.block) >= calendarItemEndMs(item)) {
-      conflictCount += 1;
+      conflicts.push({ item, other: null });
     }
   }
 
@@ -89,17 +95,31 @@ export function countTimelineConflicts(items: CalendarItem[]): number {
     const sessionEnd = calendarItemEndMs(session);
     for (const meeting of meetings) {
       if (rangesOverlap(sessionStart, sessionEnd, blockStartMs(meeting.block), blockEndMs(meeting.block))) {
-        conflictCount += 1;
+        conflicts.push({ item: session, other: meeting });
       }
     }
     for (const otherSession of focusSessions.slice(index + 1)) {
       if (rangesOverlap(sessionStart, sessionEnd, blockStartMs(otherSession.block), calendarItemEndMs(otherSession))) {
-        conflictCount += 1;
+        conflicts.push({ item: session, other: otherSession });
       }
     }
   });
 
-  return conflictCount;
+  return conflicts;
+}
+
+export function countTimelineConflicts(items: CalendarItem[]): number {
+  return findTimelineConflicts(items).length;
+}
+
+/** Ids of every calendar item involved in at least one conflict, for highlighting. */
+export function conflictingItemIds(conflicts: TimelineConflict[]): Set<string> {
+  const ids = new Set<string>();
+  for (const { item, other } of conflicts) {
+    ids.add(item.id);
+    if (other) ids.add(other.id);
+  }
+  return ids;
 }
 
 export function snapMinutesToNearestSlot(minutesFromMidnight: number): string {

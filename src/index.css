@@ -687,6 +687,38 @@ ol {
   font-weight: 800;
 }
 
+.conflict-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.conflict-banner-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conflict-banner .conflict-banner-jump {
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--danger-ink, #7f1d1d);
+  background: transparent;
+  border: 1px solid var(--danger-border, #fecaca);
+  border-radius: 999px;
+}
+
+.calendar-block.calendar-block-conflict {
+  outline: 2px solid var(--danger, #dc2626);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
 .done {
   text-decoration: line-through;
   color: #6b7280;

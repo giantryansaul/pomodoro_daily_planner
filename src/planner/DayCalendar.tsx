@@ -16,11 +16,18 @@ import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
 import { useCalendarMoveDrag } from "./dayCalendar/useCalendarMoveDrag";
 import { useEmptySlotPopover } from "./dayCalendar/useEmptySlotPopover";
 
+/** DOM id of a calendar item, so other parts of the page can scroll to it. */
+export function calendarItemDomId(itemId: string): string {
+  return `calendar-item-${itemId}`;
+}
+
 export type DayCalendarView = {
   calendarBounds: CalendarBoundsRect;
   calendarHours: number[];
   calendarItems: CalendarItem[];
   calendarNowLineStyle?: CSSProperties | null;
+  /** Items that overlap something they should not; drawn with a warning outline. */
+  conflictItemIds?: ReadonlySet<string>;
 };
 
 export type DayCalendarEdit = {
@@ -52,7 +59,7 @@ export type DayCalendarProps = {
 };
 
 export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
-  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null } = view;
+  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds } = view;
   const {
     editingTimelineBlockId,
     timelineEditDraft,
@@ -188,10 +195,15 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             isActive ? " active" : ""
           }${editingTimelineBlockId === block.id ? " editing" : ""}${showResize ? " calendar-block-resizable" : ""}${
             isRecurringBlock ? " calendar-block-is-recurring" : ""
-          }`;
+          }${conflictItemIds?.has(item.id) ? " calendar-block-conflict" : ""}`;
 
           return (
-            <div key={item.id} className={itemClassName} style={calendarItemStyleResolved(item, calendarBounds, calendarResize, calendarMoveDrag)}>
+            <div
+              key={item.id}
+              id={calendarItemDomId(item.id)}
+              className={itemClassName}
+              style={calendarItemStyleResolved(item, calendarBounds, calendarResize, calendarMoveDrag)}
+            >
               <div
                 className={`calendar-block-main${editingTimelineBlockId === block.id ? "" : " calendar-block-drag-zone"}`}
                 onPointerDown={

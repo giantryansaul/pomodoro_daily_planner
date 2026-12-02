@@ -1,7 +1,8 @@
 import { RotateCcw, Trash2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
-import { buildCalendarItems, countTimelineConflicts } from "./planner/calendar";
+import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
+import { ConflictBanner } from "./planner/ConflictBanner";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import {
@@ -74,7 +75,8 @@ function App() {
     [calendarBounds.endHour, calendarBounds.startHour],
   );
   const calendarItems = useMemo(() => buildCalendarItems(orderedTimeline), [orderedTimeline]);
-  const timelineConflictCount = useMemo(() => countTimelineConflicts(calendarItems), [calendarItems]);
+  const timelineConflicts = useMemo(() => findTimelineConflicts(calendarItems), [calendarItems]);
+  const conflictItemIds = useMemo(() => conflictingItemIds(timelineConflicts), [timelineConflicts]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -142,15 +144,10 @@ function App() {
               </div>
             </div>
             {planner.unscheduledCount > 0 && <p className="warning">{planner.unscheduledCount} tasks could not be fully scheduled.</p>}
-            {timelineConflictCount > 0 && (
-              <div className="conflict-banner">
-                <span>{timelineConflictCount} timeline conflict{timelineConflictCount === 1 ? "" : "s"} detected.</span>
-                <button onClick={() => void planner.regenerateTimeline(setTimer, timelineActions.clearTimelineEdit)}>
-                  <RotateCcw size={18} aria-hidden="true" />
-                  <span>Regenerate Timeline</span>
-                </button>
-              </div>
-            )}
+            <ConflictBanner
+              conflicts={timelineConflicts}
+              onRegenerate={() => void planner.regenerateTimeline(setTimer, timelineActions.clearTimelineEdit)}
+            />
             <DayCalendar
               timer={timer}
               view={{
@@ -158,6 +155,7 @@ function App() {
                 calendarHours,
                 calendarItems,
                 calendarNowLineStyle,
+                conflictItemIds,
               }}
               actions={{
                 ...timelineActions.dayCalendarActions,
