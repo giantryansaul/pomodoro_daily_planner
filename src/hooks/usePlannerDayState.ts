@@ -119,18 +119,7 @@ export function usePlannerDayState(
 
   const refreshEventsFromStore = useCallback(async (): Promise<void> => {
     const ev = await dayStore.getEvents(PLANNER_DATE_ISO);
-    setEvents((prev) => {
-      const clientIdByServerId = new Map(
-        prev.filter((e) => e.serverId).map((e) => [e.serverId as string, e.clientId]),
-      );
-      return ev.events.map((event) => ({
-        clientId: clientIdByServerId.get(event.id) ?? newClientId(),
-        serverId: event.id,
-        title: event.title,
-        startTime: event.startTimeIso.slice(11, 16),
-        endTime: event.endTimeIso.slice(11, 16),
-      }));
-    });
+    setEvents((prev) => mapStoreEventsToClientRows(ev.events, prev));
   }, []);
 
   async function persistDayBoundaryDefaults(next: DayBoundaryDefaults): Promise<void> {

@@ -1,6 +1,7 @@
 import type { FixedEvent, Task } from "../types";
 import type { EventInput, TaskInput } from "./types";
 import { newClientId } from "./ids";
+import { timeInputFromIso } from "./time";
 
 export function mapStoreTasksToClientRows(tasks: Task[]): TaskInput[] {
   return tasks.map((task) => ({
@@ -12,12 +13,20 @@ export function mapStoreTasksToClientRows(tasks: Task[]): TaskInput[] {
   }));
 }
 
-export function mapStoreEventsToClientRows(events: FixedEvent[]): EventInput[] {
+/**
+ * Store events → editable event rows. Times are rendered in local HH:MM because stored ISO
+ * strings may be local (`2026-11-28T10:00:00`, from calendar slots) or UTC (`…Z`, from
+ * `dayStore.updateTimelineEvent`). Pass `previous` rows to keep their client ids stable.
+ */
+export function mapStoreEventsToClientRows(events: FixedEvent[], previous: EventInput[] = []): EventInput[] {
+  const clientIdByServerId = new Map(
+    previous.filter((row) => row.serverId).map((row) => [row.serverId as string, row.clientId]),
+  );
   return events.map((event) => ({
-    clientId: newClientId(),
+    clientId: clientIdByServerId.get(event.id) ?? newClientId(),
     serverId: event.id,
     title: event.title,
-    startTime: event.startTimeIso.slice(11, 16),
-    endTime: event.endTimeIso.slice(11, 16),
+    startTime: timeInputFromIso(event.startTimeIso),
+    endTime: timeInputFromIso(event.endTimeIso),
   }));
 }
