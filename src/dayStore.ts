@@ -362,12 +362,31 @@ function replacePlannedTimeline(bundle: DayBundle, keptBlocks: ScheduleBlock[], 
   bundle.timeline = [...keptBlocks, ...newPlannedBlocks];
 }
 
+/** Start times of each task's planned focus sessions that a re-plan is about to replace, in order. */
+function plannedFocusStartsByTaskId(bundle: DayBundle, keptBlocks: ScheduleBlock[]): Record<string, string[]> {
+  const kept = new Set(keptBlocks);
+  const startsByTaskId: Record<string, string[]> = {};
+  bundle.timeline
+    .filter((block) => block.blockType === "focus" && block.sourceTaskId && !kept.has(block))
+    .sort((a, b) => new Date(a.startTimeIso).getTime() - new Date(b.startTimeIso).getTime())
+    .forEach((block) => {
+      (startsByTaskId[block.sourceTaskId!] ??= []).push(block.startTimeIso);
+    });
+  return startsByTaskId;
+}
+
+/**
+ * Re-plans the day and saves it. Tasks stay where they were on the timeline unless `reflow` is set,
+ * so adding or removing one item does not repack every other task into the morning.
+ */
 function generateAndPersist(
   bundle: DayBundle,
   plannerWindow: PlannerWindowInput,
   planOptions?: GeneratePlanOptions,
+  { reflow = false }: { reflow?: boolean } = {},
 ): PlannerResult {
   const keptBlocks = blocksKeptAcrossReplan(bundle);
+  const preferredFocusStartsIsoByTaskId = reflow ? undefined : plannedFocusStartsByTaskId(bundle, keptBlocks);
   const keptPlannedFocusCount = (matches: (block: ScheduleBlock) => boolean): number =>
     keptBlocks.filter((block) => block.status === "planned" && block.blockType === "focus" && matches(block)).length;
 
@@ -408,7 +427,7 @@ function generateAndPersist(
     recurringTaskWindows,
     recurringCalendarEvents,
     parsePlannerWindow(plannerWindow),
-    { ...planOptions, occupiedRanges: keptBlocks },
+    { preferredFocusStartsIsoByTaskId, ...planOptions, occupiedRanges: keptBlocks },
   );
   replacePlannedTimeline(bundle, keptBlocks, result.blocks);
   writeDayBundle(bundle);
@@ -1006,10 +1025,13 @@ export const dayStore = {
     return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
   },
 
-  /** Rebuilds planned blocks around existing progress; unlike `resetAndGenerate`, never clears completions or the timer. */
+  /**
+   * Repacks planned blocks into the earliest free time around existing progress; unlike `resetAndGenerate`,
+   * never clears completions or the timer.
+   */
   async regenerateTimeline(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
     const bundle = loadOrCreateDayBundle(dateIso);
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow), undefined, { reflow: true });
   },
 
   /**

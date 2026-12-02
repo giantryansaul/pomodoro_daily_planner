@@ -219,7 +219,7 @@ describe("generatePlan", () => {
     expect(focus?.startTimeIso).toBe(new Date("2026-04-25T14:00:00").toISOString());
   });
 
-  it("falls back when preferred start falls inside a fixed event", () => {
+  it("slides past a fixed event that covers the preferred start", () => {
     const tasks = [makeTask("task-fb", "Work", 1)];
     const fixedEvents: FixedEvent[] = [
       {
@@ -235,9 +235,54 @@ describe("generatePlan", () => {
       preferredFirstFocusStartIsoByTaskId: { "task-fb": preferredIso },
     });
     const focus = result.blocks.find((block) => block.blockType === "focus" && block.sourceTaskId === "task-fb");
-    const meetingStart = new Date(fixedEvents[0].startTimeIso).getTime();
-    const focusStart = new Date(focus?.startTimeIso ?? "").getTime();
-    expect(focusStart < meetingStart).toBe(true);
+    expect(focus?.startTimeIso).toBe(new Date(fixedEvents[0].endTimeIso).toISOString());
+  });
+
+  it("keeps a pinned task's later sessions next to its first one", () => {
+    const tasks = [makeTask("long", "Long task", 1, 3)];
+    const result = generatePlan("2026-04-25", tasks, [], "day-1", [], [], {}, {
+      preferredFirstFocusStartIsoByTaskId: { long: new Date("2026-04-25T14:00:00").toISOString() },
+    });
+    const starts = result.blocks
+      .filter((block) => block.blockType === "focus" && block.sourceTaskId === "long")
+      .map((block) => block.startTimeIso);
+    expect(starts).toEqual(
+      ["14:00", "14:30", "15:00"].map((time) => new Date(`2026-04-25T${time}:00`).toISOString()),
+    );
+  });
+
+  it("leaves the time before a pinned session free for other tasks", () => {
+    const tasks = [makeTask("pinned", "Pinned", 1), makeTask("loose", "Loose", 2)];
+    const result = generatePlan("2026-04-25", tasks, [], "day-1", [], [], {}, {
+      preferredFirstFocusStartIsoByTaskId: { pinned: new Date("2026-04-25T14:00:00").toISOString() },
+    });
+    const loose = result.blocks.find((block) => block.sourceTaskId === "loose");
+    expect(loose?.startTimeIso).toBe(new Date("2026-04-25T07:00:00").toISOString());
+  });
+
+  it("puts sessions back where the previous plan had them, without snapping", () => {
+    const tasks = [makeTask("a", "Kept", 1, 2), makeTask("b", "New", 2)];
+    const keptStarts = ["10:15", "16:45"].map((time) => new Date(`2026-04-25T${time}:00`).toISOString());
+    const result = generatePlan("2026-04-25", tasks, [], "day-1", [], [], {}, {
+      preferredFocusStartsIsoByTaskId: { a: keptStarts },
+    });
+    const starts = result.blocks
+      .filter((block) => block.blockType === "focus" && block.sourceTaskId === "a")
+      .map((block) => block.startTimeIso);
+    expect(starts).toEqual(keptStarts);
+    const unpinned = result.blocks.find((block) => block.sourceTaskId === "b");
+    expect(unpinned?.startTimeIso).toBe(new Date("2026-04-25T07:00:00").toISOString());
+  });
+
+  it("lets pinned sessions claim their slot before higher-priority unpinned tasks", () => {
+    const tasks = [makeTask("first", "First", 1), makeTask("pinned", "Pinned", 2)];
+    const result = generatePlan("2026-04-25", tasks, [], "day-1", [], [], { dayStartTimeHhmm: "09:00", dayEndTimeHhmm: "12:00" }, {
+      preferredFocusStartsIsoByTaskId: { pinned: [new Date("2026-04-25T09:00:00").toISOString()] },
+    });
+    const pinned = result.blocks.find((block) => block.sourceTaskId === "pinned");
+    const first = result.blocks.find((block) => block.sourceTaskId === "first");
+    expect(pinned?.startTimeIso).toBe(new Date("2026-04-25T09:00:00").toISOString());
+    expect(first?.startTimeIso).toBe(new Date("2026-04-25T09:30:00").toISOString());
   });
 });
 

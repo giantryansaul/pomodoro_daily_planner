@@ -98,3 +98,110 @@ describe("dayStore.regenerateTimeline", () => {
     expect(clashes).toEqual([]);
   });
 });
+
+function hhmm(iso: string): string {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+async function focusStartsFor(title: string): Promise<string[]> {
+  return (await focusBlocksFor(title)).map((b) => hhmm(b.startTimeIso)).sort();
+}
+
+describe("dayStore keeps tasks where they were placed (#7)", () => {
+  beforeEach(() => storage.clear());
+
+  async function placeTaskAt(title: string, startHhmm: string, estimatedPomodoros = 1): Promise<void> {
+    const { ok } = await dayStore.appendTaskWithPreferredStart(DAY, { title, estimatedPomodoros }, startHhmm, WINDOW);
+    expect(ok).toBe(true);
+  }
+
+  it("places all of a multi-pomodoro task's sessions together at the chosen slot", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Deep work", "15:00", 3);
+    expect(await focusStartsFor("Deep work")).toEqual(["15:00", "15:30", "16:00"]);
+  });
+
+  it("does not move a task when an unrelated event is added", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Task A", "15:00");
+
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Meeting", startTimeIso: `${DAY}T10:00:00`, endTimeIso: `${DAY}T11:00:00` },
+      WINDOW,
+    );
+
+    const { tasks } = await dayStore.getTasks(DAY);
+    expect(tasks.map((t) => t.title)).toEqual(["Task A"]);
+    expect(await focusStartsFor("Task A")).toEqual(["15:00"]);
+  });
+
+  it("moves a task just past an event added on top of it", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Task A", "15:00");
+
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Meeting", startTimeIso: `${DAY}T15:00:00`, endTimeIso: `${DAY}T16:00:00` },
+      WINDOW,
+    );
+
+    expect(await focusStartsFor("Task A")).toEqual(["16:00"]);
+  });
+
+  it("keeps one-off tasks and events in place when a recurring template is deleted", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Task A", "15:00");
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Meeting", startTimeIso: `${DAY}T10:00:00`, endTimeIso: `${DAY}T11:00:00` },
+      WINDOW,
+    );
+    const { recurring } = await dayStore.getRecurring(DAY);
+    const recurringTask = recurring.find((r) => r.kind !== "calendar_event")!;
+
+    await dayStore.deleteRecurringTemplate(DAY, recurringTask.recurringTemplateId);
+
+    const [{ tasks }, { events }, { blocks }] = await Promise.all([
+      dayStore.getTasks(DAY),
+      dayStore.getEvents(DAY),
+      dayStore.getTimeline(DAY),
+    ]);
+    expect(tasks.map((t) => t.title)).toEqual(["Task A"]);
+    expect(events.map((e) => e.title)).toEqual(["Meeting"]);
+    expect(blocks.some((b) => b.blockType === "fixed_event" && b.label === "Meeting")).toBe(true);
+    expect(blocks.some((b) => b.label === recurringTask.titleSnapshot)).toBe(false);
+    expect(await focusStartsFor("Task A")).toEqual(["15:00"]);
+  });
+
+  it("does not move other tasks when one task is removed", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Task A", "15:00");
+    await placeTaskAt("Task B", "09:00");
+    const { tasks } = await dayStore.getTasks(DAY);
+
+    await dayStore.removeTaskById(DAY, tasks.find((t) => t.title === "Task B")!.id, WINDOW);
+
+    expect(await focusStartsFor("Task A")).toEqual(["15:00"]);
+  });
+
+  it("grows a task from where it sits when a pomodoro is added", async () => {
+    await dayStore.generatePlan(DAY, WINDOW);
+    await placeTaskAt("Task A", "15:00");
+    const { tasks } = await dayStore.getTasks(DAY);
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, tasks[0]!.id, 1, WINDOW);
+
+    expect(await focusStartsFor("Task A")).toEqual(["15:00", "15:30"]);
+  });
+
+  it("repacks tasks into the earliest free time on an explicit regenerate", async () => {
+    await placeTaskAt("Task A", "15:00");
+
+    await dayStore.regenerateTimeline(DAY, WINDOW);
+
+    const [start] = await focusStartsFor("Task A");
+    expect(start! < "15:00").toBe(true);
+  });
+});
