@@ -31,7 +31,7 @@ export function calendarItemStyle(item: CalendarItem, calendarBounds: CalendarBo
     top: `${(topPx / gridHeightPx) * 100}%`,
     height: `${(heightPx / gridHeightPx) * 100}%`,
   };
-  if (item.kind !== "fixed_event" || item.laneCount === 1) return baseStyle;
+  if (item.laneCount === 1) return baseStyle;
 
   const gapPercent = 1;
   const availableWidth = 100 - gapPercent * (item.laneCount - 1);

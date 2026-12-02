@@ -10,12 +10,19 @@ interface Session {
   title: string;
   /** True for the first pomodoro session of this task (used for preferred-start hints). */
   isFirstForTask: boolean;
+  /** 0-based position of this session among the task's sessions. */
+  indexInTask: number;
 }
 
 /** Optional planner hints (e.g. first focus block should start at a snapped calendar slot). */
 export interface GeneratePlanOptions {
   /** ISO timestamps (same calendar day as `dateIso`) for the first focus block of each task id. */
   preferredFirstFocusStartIsoByTaskId?: Record<string, string>;
+  /**
+   * Where each task's sessions sat in the previous plan, in order. A re-plan puts them back there
+   * (or the next free slot after) instead of re-packing the task into the earliest gap.
+   */
+  preferredFocusStartsIsoByTaskId?: Record<string, string[]>;
   /** Time already taken by blocks kept from a previous plan (completed work, the active timer block). */
   occupiedRanges?: Array<{ startTimeIso: string; endTimeIso: string }>;
 }
@@ -76,14 +83,10 @@ function expandSessions(tasks: Task[]): Session[] {
   for (const task of ordered) {
     const count = Math.max(1, task.estimatedPomodoros ?? 1);
     for (let i = 0; i < count; i += 1) {
-      sessions.push({ taskId: task.id, title: task.title, isFirstForTask: i === 0 });
+      sessions.push({ taskId: task.id, title: task.title, isFirstForTask: i === 0, indexInTask: i });
     }
   }
   return sessions;
-}
-
-function windowFits(window: Window, minutes: number): boolean {
-  return window.end.getTime() - window.start.getTime() >= minutes * 60_000;
 }
 
 function addFixedEventBlocks(fixedEvents: FixedEvent[], dayPlanId: string, blocks: ScheduleBlock[]): void {
@@ -200,94 +203,9 @@ function snapTo30MinuteBoundary(date: Date): Date {
   return d;
 }
 
-/**
- * If the preferred instant fits entirely inside a free window, place the focus+break pair there
- * and advance that window's start to `breakEnd`.
- */
-function tryPlaceAtPreferredStart(
-  session: Session,
-  freeWindows: Window[],
-  dayPlanId: string,
-  blocks: ScheduleBlock[],
-  preferredStartRaw: Date,
-): boolean {
-  const preferredStart = snapTo30MinuteBoundary(preferredStartRaw);
-  const sessionEnd = addMinutes(preferredStart, FOCUS_SESSION_MINUTES);
-  for (const w of freeWindows) {
-    if (
-      preferredStart.getTime() >= w.start.getTime()
-      && sessionEnd.getTime() <= w.end.getTime()
-    ) {
-      const focusStart = new Date(preferredStart);
-      const focusEnd = addMinutes(focusStart, FOCUS_MINUTES);
-      blocks.push({
-        id: crypto.randomUUID(),
-        dayPlanId,
-        sourceTaskId: session.taskId,
-        sourceDailyRecurringId: null,
-        sourceEventId: null,
-        blockType: "focus",
-        label: session.title,
-        startTimeIso: focusStart.toISOString(),
-        endTimeIso: focusEnd.toISOString(),
-        sequenceIndex: blocks.length + 1,
-        status: "planned",
-      });
-      const breakStart = new Date(focusEnd);
-      const breakEnd = addMinutes(breakStart, BREAK_MINUTES);
-      blocks.push({
-        id: crypto.randomUUID(),
-        dayPlanId,
-        sourceTaskId: null,
-        sourceDailyRecurringId: null,
-        sourceEventId: null,
-        blockType: "break",
-        label: "Break",
-        startTimeIso: breakStart.toISOString(),
-        endTimeIso: breakEnd.toISOString(),
-        sequenceIndex: blocks.length + 1,
-        status: "planned",
-      });
-      w.start = breakEnd;
-      return true;
-    }
-  }
-  return false;
-}
-
-function scheduleFocusAndBreak(
-  session: Session,
-  freeWindows: Window[],
-  dayPlanId: string,
-  blocks: ScheduleBlock[],
-  unscheduledTasks: UnscheduledTask[],
-  options: GeneratePlanOptions | undefined,
-): void {
-  if (session.isFirstForTask && options?.preferredFirstFocusStartIsoByTaskId) {
-    const prefIso = options.preferredFirstFocusStartIsoByTaskId[session.taskId];
-    if (prefIso) {
-      const preferredStart = new Date(prefIso);
-      if (
-        !Number.isNaN(preferredStart.getTime())
-        && tryPlaceAtPreferredStart(session, freeWindows, dayPlanId, blocks, preferredStart)
-      ) {
-        return;
-      }
-    }
-  }
-
-  const availableWindow = freeWindows.find((candidateWindow) => windowFits(candidateWindow, FOCUS_SESSION_MINUTES));
-  if (!availableWindow) {
-    unscheduledTasks.push({
-      taskId: session.taskId,
-      title: session.title,
-      reason: "insufficient_free_time",
-    });
-    return;
-  }
-
-  const focusStart = new Date(availableWindow.start);
+function pushFocusAndBreak(session: Session, focusStart: Date, dayPlanId: string, blocks: ScheduleBlock[]): Date {
   const focusEnd = addMinutes(focusStart, FOCUS_MINUTES);
+  const breakEnd = addMinutes(focusEnd, BREAK_MINUTES);
   blocks.push({
     id: crypto.randomUUID(),
     dayPlanId,
@@ -301,8 +219,6 @@ function scheduleFocusAndBreak(
     sequenceIndex: blocks.length + 1,
     status: "planned",
   });
-  const breakStart = new Date(focusEnd);
-  const breakEnd = addMinutes(breakStart, BREAK_MINUTES);
   blocks.push({
     id: crypto.randomUUID(),
     dayPlanId,
@@ -311,12 +227,90 @@ function scheduleFocusAndBreak(
     sourceEventId: null,
     blockType: "break",
     label: "Break",
-    startTimeIso: breakStart.toISOString(),
+    startTimeIso: focusEnd.toISOString(),
     endTimeIso: breakEnd.toISOString(),
     sequenceIndex: blocks.length + 1,
     status: "planned",
   });
-  availableWindow.start = breakEnd;
+  return breakEnd;
+}
+
+/**
+ * Places a focus+break pair at the first free instant at or after `earliestMs`, carving it out of its
+ * window so the free time on either side stays usable. Returns the session end, or null when nothing fits.
+ */
+function placeAtOrAfter(
+  session: Session,
+  freeWindows: Window[],
+  dayPlanId: string,
+  blocks: ScheduleBlock[],
+  earliestMs: number,
+): Date | null {
+  const sessionMs = FOCUS_SESSION_MINUTES * 60_000;
+  for (let i = 0; i < freeWindows.length; i += 1) {
+    const w = freeWindows[i]!;
+    const startMs = Math.max(w.start.getTime(), earliestMs);
+    if (startMs + sessionMs > w.end.getTime()) continue;
+    const start = new Date(startMs);
+    const end = pushFocusAndBreak(session, start, dayPlanId, blocks);
+    const pieces: Window[] = [];
+    if (startMs > w.start.getTime()) pieces.push({ start: w.start, end: start });
+    if (end.getTime() < w.end.getTime()) pieces.push({ start: end, end: w.end });
+    freeWindows.splice(i, 1, ...pieces);
+    return end;
+  }
+  return null;
+}
+
+/** Where this session would like to start, or null to take the earliest free slot. */
+function preferredStartMs(
+  session: Session,
+  options: GeneratePlanOptions | undefined,
+  previousEndByTaskId: Map<string, Date>,
+): number | null {
+  const firstHint = session.isFirstForTask ? options?.preferredFirstFocusStartIsoByTaskId?.[session.taskId] : undefined;
+  if (firstHint) {
+    const hinted = new Date(firstHint);
+    if (!Number.isNaN(hinted.getTime())) return snapTo30MinuteBoundary(hinted).getTime();
+  }
+  const kept = options?.preferredFocusStartsIsoByTaskId?.[session.taskId]?.[session.indexInTask];
+  if (kept) {
+    const keptMs = new Date(kept).getTime();
+    if (!Number.isNaN(keptMs)) return keptMs;
+  }
+  // Later sessions of a pinned task follow on from the one before rather than jumping to the morning.
+  return previousEndByTaskId.get(session.taskId)?.getTime() ?? null;
+}
+
+function hasPreferredStart(session: Session, options: GeneratePlanOptions | undefined): boolean {
+  return Boolean(
+    options?.preferredFirstFocusStartIsoByTaskId?.[session.taskId]
+    || options?.preferredFocusStartsIsoByTaskId?.[session.taskId]?.length,
+  );
+}
+
+function scheduleFocusAndBreak(
+  session: Session,
+  freeWindows: Window[],
+  dayPlanId: string,
+  blocks: ScheduleBlock[],
+  unscheduledTasks: UnscheduledTask[],
+  options: GeneratePlanOptions | undefined,
+  previousEndByTaskId: Map<string, Date>,
+): void {
+  const preferred = preferredStartMs(session, options, previousEndByTaskId);
+  const end =
+    (preferred !== null ? placeAtOrAfter(session, freeWindows, dayPlanId, blocks, preferred) : null)
+    ?? placeAtOrAfter(session, freeWindows, dayPlanId, blocks, Number.NEGATIVE_INFINITY);
+  if (!end) {
+    unscheduledTasks.push({
+      taskId: session.taskId,
+      title: session.title,
+      reason: "insufficient_free_time",
+    });
+    return;
+  }
+  previousEndByTaskId.set(session.taskId, end);
 }
 
 function sortAndReindexBlocks(blocks: ScheduleBlock[]): ScheduleBlock[] {
@@ -349,8 +343,12 @@ export function generatePlan(
   addRecurringFocusBreakSessions(recurringTaskWindows, dayPlanId, plannedBlocks, busy);
   const freeWindows = buildWindows(dateIso, busy, window);
 
-  for (const session of taskSessions) {
-    scheduleFocusAndBreak(session, freeWindows, dayPlanId, plannedBlocks, unscheduledTasks, options);
+  // Pinned sessions claim their slots before first-fit sessions can take them.
+  const previousEndByTaskId = new Map<string, Date>();
+  const pinned = taskSessions.filter((session) => hasPreferredStart(session, options));
+  const unpinned = taskSessions.filter((session) => !hasPreferredStart(session, options));
+  for (const session of [...pinned, ...unpinned]) {
+    scheduleFocusAndBreak(session, freeWindows, dayPlanId, plannedBlocks, unscheduledTasks, options, previousEndByTaskId);
   }
 
   const orderedBlocks = sortAndReindexBlocks(plannedBlocks);
