@@ -1,4 +1,3 @@
-import { RotateCcw } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
