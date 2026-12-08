@@ -45,5 +45,6 @@ export const StorageKeys = {
   dayBoundaryDefaults: "pomDay.dayBoundaryDefaults",
   recurringTemplates: "pomDay.recurringTemplates",
   theme: "pomDay.theme",
+  calendarImport: "pomDay.calendarImport",
   day: (dateIso: string): string => `pomDay.day.${dateIso}`,
 } as const;

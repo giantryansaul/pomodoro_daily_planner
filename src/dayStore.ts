@@ -1,4 +1,7 @@
+import { mergeImportedEvents } from "./calendarImport/mergeImported";
+import type { ImportInput } from "./calendarImport/types";
 import { type GeneratePlanOptions, FOCUS_SESSION_MINUTES, generatePlan } from "./planner";
+import { addDaysIso, localDateIso } from "./planner/constants";
 import { StorageKeys, readJson, writeJson } from "./storage/local";
 import type {
   DailyRecurringItem,
@@ -24,8 +27,19 @@ interface DayBundle {
   dailyRecurring: DailyRecurringItem[];
   timeline: ScheduleBlock[];
   timerSession: TimerSession;
+  /** `externalId`s of imported events the user deleted from this day; absent means none. */
+  dismissedImportIds?: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+interface CalendarImportRecord {
+  calendarPicks: Record<string, boolean>; // calendar key -> ticked
+  includeFree: boolean;
+  ownerEmail: string | null;
+  lastImportedAt: string | null; // ISO
+  /** Future dateIso -> pieces, applied when that day is first opened. Past dates are pruned on every read/write. */
+  pending: Record<string, ImportInput[]>;
 }
 
 interface PlannerWindowInput {
@@ -36,6 +50,8 @@ interface PlannerWindowInput {
 const DEFAULT_DAY_START_TIME = "07:00";
 const DEFAULT_DAY_END_TIME = "19:00";
 const HHMM_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** An import covers today plus this many following days. */
+const IMPORT_LATER_DAYS = 6;
 
 const DEFAULT_RECURRING_TEMPLATES: ReadonlyArray<{
   title: string;
@@ -432,6 +448,56 @@ function generateAndPersist(
   replacePlannedTimeline(bundle, keptBlocks, result.blocks);
   writeDayBundle(bundle);
   return result;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Drops pending days before the current local date; they can never be opened as "today" again. */
+function prunePastPending(pending: Record<string, ImportInput[]>): Record<string, ImportInput[]> {
+  const todayIso = localDateIso(new Date());
+  return Object.fromEntries(
+    Object.entries(pending).filter(([dateIso, pieces]) => dateIso >= todayIso && Array.isArray(pieces)),
+  );
+}
+
+function readCalendarImportRecord(): CalendarImportRecord {
+  const stored = readJson<Partial<CalendarImportRecord>>(StorageKeys.calendarImport);
+  return {
+    calendarPicks: isPlainObject(stored?.calendarPicks) ? (stored.calendarPicks as Record<string, boolean>) : {},
+    includeFree: typeof stored?.includeFree === "boolean" ? stored.includeFree : true,
+    ownerEmail: typeof stored?.ownerEmail === "string" ? stored.ownerEmail : null,
+    lastImportedAt: typeof stored?.lastImportedAt === "string" ? stored.lastImportedAt : null,
+    pending: prunePastPending(isPlainObject(stored?.pending) ? (stored.pending as Record<string, ImportInput[]>) : {}),
+  };
+}
+
+function writeCalendarImportRecord(record: CalendarImportRecord): void {
+  writeJson(StorageKeys.calendarImport, { ...record, pending: prunePastPending(record.pending) });
+}
+
+function isImportedEvent(event: FixedEvent): boolean {
+  return event.source === "import";
+}
+
+/**
+ * Merges one day's imported pieces into its bundle (without saving) and drops the timeline blocks of
+ * imported events that are no longer in a replaced calendar.
+ */
+function mergeImportedIntoBundle(bundle: DayBundle, pieces: ImportInput[], replacedCalendarKeys: ReadonlySet<string>): void {
+  const { events, removedIds } = mergeImportedEvents({
+    existing: bundle.fixedEvents,
+    incoming: pieces,
+    replacedCalendarKeys,
+    dismissedExternalIds: new Set(bundle.dismissedImportIds ?? []),
+    dayPlanId: bundle.id,
+    newId,
+  });
+  bundle.fixedEvents = events;
+  for (const eventId of removedIds) {
+    stripTimelineBlocksForEvent(bundle, eventId);
+  }
 }
 
 function parsePlannerWindow(input: PlannerWindowInput): PlannerWindowInput {
@@ -874,7 +940,7 @@ export const dayStore = {
   ): Promise<{ ok: boolean; result?: PlannerResult }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const ev = bundle.fixedEvents.find((e) => e.id === eventId);
-    if (!ev) return { ok: false };
+    if (!ev || isImportedEvent(ev)) return { ok: false };
 
     const startHhmm = hhmmFromIsoLocal(ev.startTimeIso);
     const endHhmm = hhmmFromIsoLocal(ev.endTimeIso);
@@ -922,7 +988,15 @@ export const dayStore = {
     plannerWindow: PlannerWindowInput,
   ): Promise<{ ok: boolean; result?: PlannerResult }> {
     const bundle = loadOrCreateDayBundle(dateIso);
-    if (!bundle.fixedEvents.some((e) => e.id === eventId)) return { ok: false };
+    const event = bundle.fixedEvents.find((e) => e.id === eventId);
+    if (!event) return { ok: false };
+    if (isImportedEvent(event) && event.externalId !== undefined) {
+      // Remembered so a re-import of the same calendar does not bring the meeting back.
+      const dismissed = bundle.dismissedImportIds ?? [];
+      if (!dismissed.includes(event.externalId)) {
+        bundle.dismissedImportIds = [...dismissed, event.externalId];
+      }
+    }
     bundle.fixedEvents = bundle.fixedEvents.filter((e) => e.id !== eventId);
     stripTimelineBlocksForEvent(bundle, eventId);
     const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
@@ -1109,7 +1183,8 @@ export const dayStore = {
   }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     bundle.tasks = [];
-    bundle.fixedEvents = [];
+    // Imported meetings are still happening; only "Remove imported events" or a single delete drops them.
+    bundle.fixedEvents = bundle.fixedEvents.filter(isImportedEvent);
     bundle.timeline = [];
     bundle.dailyRecurring = [];
     bundle.timerSession = emptyTimerSession(bundle.id);
@@ -1289,6 +1364,12 @@ export const dayStore = {
         block.id === blockId && (block.blockType === "fixed_event" || block.blockType === "recurring_event"),
     );
     if (!target) return { ok: false };
+    if (
+      target.blockType === "fixed_event"
+      && bundle.fixedEvents.some((event) => event.id === target.sourceEventId && isImportedEvent(event))
+    ) {
+      return { ok: false };
+    }
 
     let recurringWallTimes: { startHhmm: string; endHhmm: string } | null = null;
     if (target.blockType === "recurring_event" && target.sourceDailyRecurringId) {
@@ -1349,6 +1430,96 @@ export const dayStore = {
     return { ok: true };
   },
 
+  async getCalendarImportRecord(): Promise<CalendarImportRecord> {
+    return readCalendarImportRecord();
+  },
+
+  async saveCalendarImportPrefs(
+    prefs: Pick<CalendarImportRecord, "calendarPicks" | "includeFree" | "ownerEmail">,
+  ): Promise<void> {
+    const record = readCalendarImportRecord();
+    writeCalendarImportRecord({
+      ...record,
+      calendarPicks: prefs.calendarPicks,
+      includeFree: prefs.includeFree,
+      ownerEmail: prefs.ownerEmail,
+    });
+  },
+
+  /**
+   * Merges today's pieces into today's bundle and re-plans it (keeping finished work and the running timer).
+   * Later days in the 7-day window are parked in `pending` so their bundles (and recurring items) are not
+   * created before the day is opened. Pieces of calendars in `replacedCalendarKeys` replace earlier ones.
+   */
+  async importCalendarEvents(
+    todayIso: string,
+    pieces: ImportInput[],
+    replacedCalendarKeys: string[],
+    plannerWindow: PlannerWindowInput,
+  ): Promise<{ result: PlannerResult; todayCount: number }> {
+    const replaced = new Set(replacedCalendarKeys);
+    const piecesFor = (dateIso: string): ImportInput[] => pieces.filter((piece) => piece.dateIso === dateIso);
+
+    const record = readCalendarImportRecord();
+    const pending: Record<string, ImportInput[]> = {};
+    for (const [dateIso, datePieces] of Object.entries(record.pending)) {
+      // Today's imported events now come straight from this import; an older pending copy must not override them.
+      if (dateIso > todayIso) pending[dateIso] = datePieces;
+    }
+    for (let offset = 1; offset <= IMPORT_LATER_DAYS; offset += 1) {
+      const dateIso = addDaysIso(todayIso, offset);
+      const next = (pending[dateIso] ?? []).filter((piece) => !replaced.has(piece.calendarKey)).concat(piecesFor(dateIso));
+      if (next.length > 0) pending[dateIso] = next;
+      else delete pending[dateIso];
+    }
+    writeCalendarImportRecord({ ...record, pending, lastImportedAt: nowIso() });
+
+    const bundle = loadOrCreateDayBundle(todayIso);
+    mergeImportedIntoBundle(bundle, piecesFor(todayIso), replaced);
+    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    return { result, todayCount: bundle.fixedEvents.filter(isImportedEvent).length };
+  },
+
+  /**
+   * Applies the pieces parked for `dateIso` by an earlier import, once. Regenerates only when the day
+   * already has a timeline; an empty timeline is generated by bootstrap anyway.
+   */
+  async applyPendingImport(dateIso: string, plannerWindow: PlannerWindowInput): Promise<{ applied: boolean }> {
+    const record = readCalendarImportRecord();
+    const pieces = record.pending[dateIso];
+    if (!pieces) return { applied: false };
+
+    const bundle = loadOrCreateDayBundle(dateIso);
+    const hadTimeline = bundle.timeline.length > 0;
+    mergeImportedIntoBundle(bundle, pieces, new Set(pieces.map((piece) => piece.calendarKey)));
+    delete record.pending[dateIso];
+    writeCalendarImportRecord(record);
+    if (hadTimeline) {
+      generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    } else {
+      writeDayBundle(bundle);
+    }
+    return { applied: true };
+  },
+
+  /** Drops every imported event from today, forgets deleted ones and pending days, then re-plans today. */
+  async removeImportedEvents(todayIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+    const bundle = loadOrCreateDayBundle(todayIso);
+    for (const event of bundle.fixedEvents.filter(isImportedEvent)) {
+      stripTimelineBlocksForEvent(bundle, event.id);
+    }
+    bundle.fixedEvents = bundle.fixedEvents.filter((event) => !isImportedEvent(event));
+    bundle.dismissedImportIds = [];
+    const record = readCalendarImportRecord();
+    writeCalendarImportRecord({ ...record, pending: {}, lastImportedAt: null });
+    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+  },
+
+  /** Reads without creating the day's bundle. */
+  async countImportedEvents(dateIso: string): Promise<number> {
+    return readDayBundleRaw(dateIso)?.fixedEvents.filter(isImportedEvent).length ?? 0;
+  },
+
   async getTimerSession(dateIso: string): Promise<{ dayPlanId: string; session: TimerSession }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     return { dayPlanId: bundle.id, session: bundle.timerSession };
@@ -1369,4 +1540,4 @@ export const dayStore = {
   },
 };
 
-export type { DayBundle, PlannerWindowInput };
+export type { CalendarImportRecord, DayBundle, PlannerWindowInput };

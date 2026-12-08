@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ImportInput } from "./calendarImport/types";
 import { dayStore } from "./dayStore";
 
 class MemoryStorage {
@@ -298,5 +299,250 @@ describe("dayStore storage behaviour", () => {
     const [{ tasks }, { blocks }] = await Promise.all([dayStore.getTasks(DAY), dayStore.getTimeline(DAY)]);
     expect(blocks.find((b) => b.id === reviewBlock!.id)?.status).toBe("completed");
     expect(tasks.find((t) => t.title === "Review PR")?.status).toBe("completed");
+  });
+});
+
+const NEXT_DAY = "2026-11-29";
+
+function piece(dateIso: string, startHhmm: string, endHhmm: string, overrides: Partial<ImportInput> = {}): ImportInput {
+  return {
+    calendarKey: "work",
+    externalId: `uid-${dateIso}-${startHhmm}|${dateIso}`,
+    dateIso,
+    title: `Meeting ${startHhmm}`,
+    startTimeIso: new Date(`${dateIso}T${startHhmm}:00`).toISOString(),
+    endTimeIso: new Date(`${dateIso}T${endHhmm}:00`).toISOString(),
+    ...overrides,
+  };
+}
+
+const STANDUP = piece(DAY, "10:00", "10:30", { externalId: "standup|1", title: "Standup" });
+const TOMORROW_SYNC = piece(NEXT_DAY, "14:00", "15:00", { externalId: "sync|1", title: "Sync" });
+
+async function importPieces(pieces: ImportInput[], replaced: string[] = ["work"]) {
+  return dayStore.importCalendarEvents(DAY, pieces, replaced, WINDOW);
+}
+
+async function importedEvents(dateIso = DAY) {
+  const { events } = await dayStore.getEvents(dateIso);
+  return events.filter((e) => e.source === "import");
+}
+
+describe("dayStore calendar import", () => {
+  beforeEach(() => {
+    storage.clear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${DAY}T06:00:00`));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("importCalendarEvents puts today's pieces on the timeline as fixed_event blocks", async () => {
+    const { todayCount } = await importPieces([STANDUP, TOMORROW_SYNC]);
+
+    expect(todayCount).toBe(1);
+    const [event] = await importedEvents();
+    expect(event).toMatchObject({ title: "Standup", source: "import", calendarKey: "work", externalId: "standup|1" });
+    const { blocks } = await dayStore.getTimeline(DAY);
+    const eventBlocks = blocks.filter((b) => b.blockType === "fixed_event" && b.sourceEventId === event!.id);
+    expect(eventBlocks).toHaveLength(1);
+    expect(eventBlocks[0]).toMatchObject({ startTimeIso: STANDUP.startTimeIso, endTimeIso: STANDUP.endTimeIso });
+    expect(await dayStore.countImportedEvents(DAY)).toBe(1);
+    expect((await dayStore.getCalendarImportRecord()).lastImportedAt).not.toBeNull();
+  });
+
+  it("importCalendarEvents parks later days in pending instead of creating their bundles", async () => {
+    await importPieces([STANDUP, TOMORROW_SYNC]);
+
+    expect(storage.getItem(`pomDay.day.${NEXT_DAY}`)).toBeNull();
+    const { pending } = await dayStore.getCalendarImportRecord();
+    expect(pending).toEqual({ [NEXT_DAY]: [TOMORROW_SYNC] });
+  });
+
+  it("importCalendarEvents only replaces the pending pieces of re-imported calendars", async () => {
+    const personal = piece(NEXT_DAY, "18:00", "18:30", { calendarKey: "personal", externalId: "gym|1" });
+    await importPieces([TOMORROW_SYNC, personal], ["work", "personal"]);
+    const moved = { ...TOMORROW_SYNC, startTimeIso: piece(NEXT_DAY, "16:00", "17:00").startTimeIso, endTimeIso: piece(NEXT_DAY, "16:00", "17:00").endTimeIso };
+
+    await importPieces([moved], ["work"]);
+
+    const { pending } = await dayStore.getCalendarImportRecord();
+    expect(pending[NEXT_DAY]).toEqual([personal, moved]);
+  });
+
+  it("importCalendarEvents drops a stale pending entry for today", async () => {
+    vi.setSystemTime(new Date(`2026-11-27T06:00:00`));
+    await dayStore.importCalendarEvents("2026-11-27", [STANDUP], ["work"], WINDOW);
+    vi.setSystemTime(new Date(`${DAY}T06:00:00`));
+    expect((await dayStore.getCalendarImportRecord()).pending[DAY]).toEqual([STANDUP]);
+
+    const retitled = { ...STANDUP, title: "Standup (moved)" };
+    await importPieces([retitled]);
+
+    expect((await dayStore.getCalendarImportRecord()).pending).toEqual({});
+    expect(await dayStore.applyPendingImport(DAY, WINDOW)).toEqual({ applied: false });
+    expect((await importedEvents()).map((e) => e.title)).toEqual(["Standup (moved)"]);
+  });
+
+  it("re-import updates in place and keeps the fixed event id", async () => {
+    await importPieces([STANDUP]);
+    const [before] = await importedEvents();
+    const later = piece(DAY, "11:00", "11:30");
+
+    await importPieces([{ ...STANDUP, title: "Standup v2", startTimeIso: later.startTimeIso, endTimeIso: later.endTimeIso }]);
+
+    const after = await importedEvents();
+    expect(after).toHaveLength(1);
+    expect(after[0]).toMatchObject({ id: before!.id, title: "Standup v2", startTimeIso: later.startTimeIso });
+    const { blocks } = await dayStore.getTimeline(DAY);
+    const eventBlocks = blocks.filter((b) => b.sourceEventId === before!.id);
+    expect(eventBlocks.map((b) => b.startTimeIso)).toEqual([later.startTimeIso]);
+  });
+
+  it("re-import removes events no longer in a replaced calendar but leaves other calendars alone", async () => {
+    const gym = piece(DAY, "17:00", "17:30", { calendarKey: "personal", externalId: "gym|1" });
+    await importPieces([STANDUP, gym], ["work", "personal"]);
+    const standupId = (await importedEvents()).find((e) => e.externalId === "standup|1")!.id;
+
+    await importPieces([], ["work"]);
+
+    expect((await importedEvents()).map((e) => e.externalId)).toEqual(["gym|1"]);
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.some((b) => b.sourceEventId === standupId)).toBe(false);
+  });
+
+  it("re-import keeps completed pomodoros and the active timer block", async () => {
+    await planWithTasks();
+    const [reportBlock] = await focusBlocksFor("Write report");
+    const [reviewBlock] = await focusBlocksFor("Review PR");
+    await dayStore.markBlockCompleted(DAY, reportBlock!.id);
+    await dayStore.upsertTimerSession(DAY, { activeBlockId: reviewBlock!.id, state: "running", elapsedSeconds: 120 });
+    const startIso = [reportBlock!, reviewBlock!].map((b) => b.startTimeIso).sort()[0]!;
+    const endIso = [reportBlock!, reviewBlock!].map((b) => b.endTimeIso).sort().at(-1)!;
+
+    await importPieces([{ ...STANDUP, startTimeIso: startIso, endTimeIso: endIso }]);
+
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.find((b) => b.id === reportBlock!.id)?.status).toBe("completed");
+    expect(blocks.find((b) => b.id === reviewBlock!.id)).toBeDefined();
+    const { session } = await dayStore.getTimerSession(DAY);
+    expect(session).toMatchObject({ activeBlockId: reviewBlock!.id, state: "running", elapsedSeconds: 120 });
+  });
+
+  it("applyPendingImport adds the day's imported events once and clears its pending entry", async () => {
+    await importPieces([STANDUP, TOMORROW_SYNC]);
+    vi.setSystemTime(new Date(`${NEXT_DAY}T06:00:00`));
+
+    expect(await dayStore.applyPendingImport(NEXT_DAY, WINDOW)).toEqual({ applied: true });
+    expect(await dayStore.applyPendingImport(NEXT_DAY, WINDOW)).toEqual({ applied: false });
+
+    const events = await importedEvents(NEXT_DAY);
+    expect(events.map((e) => e.title)).toEqual(["Sync"]);
+    expect((await dayStore.getCalendarImportRecord()).pending).toEqual({});
+  });
+
+  it("applyPendingImport regenerates a day that already has a timeline", async () => {
+    await importPieces([TOMORROW_SYNC]);
+    vi.setSystemTime(new Date(`${NEXT_DAY}T06:00:00`));
+    await dayStore.generatePlan(NEXT_DAY, WINDOW);
+
+    await dayStore.applyPendingImport(NEXT_DAY, WINDOW);
+
+    const [event] = await importedEvents(NEXT_DAY);
+    const { blocks } = await dayStore.getTimeline(NEXT_DAY);
+    expect(blocks.some((b) => b.blockType === "fixed_event" && b.sourceEventId === event!.id)).toBe(true);
+  });
+
+  it("getCalendarImportRecord prunes pending days that are already past", async () => {
+    await importPieces([TOMORROW_SYNC]);
+    vi.setSystemTime(new Date("2026-11-30T06:00:00"));
+
+    expect((await dayStore.getCalendarImportRecord()).pending).toEqual({});
+  });
+
+  it("deleting an imported event keeps it gone after re-import", async () => {
+    await importPieces([STANDUP]);
+    const [event] = await importedEvents();
+
+    expect((await dayStore.removeFixedEventById(DAY, event!.id, WINDOW)).ok).toBe(true);
+    const { todayCount } = await importPieces([STANDUP]);
+
+    expect(todayCount).toBe(0);
+    expect(await importedEvents()).toEqual([]);
+  });
+
+  it("removeImportedEvents clears imports, dismissals and pending, so the next import brings the event back", async () => {
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Dentist", startTimeIso: `${DAY}T16:00:00`, endTimeIso: `${DAY}T17:00:00` },
+      WINDOW,
+    );
+    const lunchTalk = piece(DAY, "13:00", "14:00", { externalId: "talk|1" });
+    await importPieces([STANDUP, lunchTalk, TOMORROW_SYNC]);
+    const dismissed = (await importedEvents()).find((e) => e.externalId === "talk|1")!;
+    await dayStore.removeFixedEventById(DAY, dismissed.id, WINDOW);
+
+    await dayStore.removeImportedEvents(DAY, WINDOW);
+
+    const { events } = await dayStore.getEvents(DAY);
+    expect(events.map((e) => e.title)).toEqual(["Dentist"]);
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.filter((b) => b.blockType === "fixed_event").map((b) => b.label)).toEqual(["Dentist"]);
+    const record = await dayStore.getCalendarImportRecord();
+    expect(record.pending).toEqual({});
+    expect(record.lastImportedAt).toBeNull();
+
+    await importPieces([lunchTalk]);
+    expect((await importedEvents()).map((e) => e.externalId)).toEqual(["talk|1"]);
+  });
+
+  it("clearDay keeps imported events and removes manual ones", async () => {
+    await dayStore.appendFixedEventAndGeneratePlan(
+      DAY,
+      { title: "Dentist", startTimeIso: `${DAY}T16:00:00`, endTimeIso: `${DAY}T17:00:00` },
+      WINDOW,
+    );
+    await importPieces([STANDUP]);
+
+    const cleared = await dayStore.clearDay(DAY);
+
+    expect(cleared.events.map((e) => e.title)).toEqual(["Standup"]);
+    expect((await importedEvents()).map((e) => e.title)).toEqual(["Standup"]);
+  });
+
+  it("imported events cannot be moved, renamed or made recurring", async () => {
+    await importPieces([STANDUP]);
+    const [event] = await importedEvents();
+    const { blocks } = await dayStore.getTimeline(DAY);
+    const block = blocks.find((b) => b.sourceEventId === event!.id)!;
+    const later = piece(DAY, "11:00", "11:30");
+
+    expect(
+      await dayStore.updateTimelineEvent(DAY, block.id, { label: "Renamed", startTimeIso: later.startTimeIso, endTimeIso: later.endTimeIso }),
+    ).toEqual({ ok: false });
+    expect(await dayStore.promoteFixedEventToRecurringTemplate(DAY, event!.id, WINDOW)).toEqual({ ok: false });
+    expect(await importedEvents()).toEqual([event]);
+  });
+
+  it("getCalendarImportRecord defaults includeFree to true", async () => {
+    expect(await dayStore.getCalendarImportRecord()).toEqual({
+      calendarPicks: {},
+      includeFree: true,
+      ownerEmail: null,
+      lastImportedAt: null,
+      pending: {},
+    });
+  });
+
+  it("saveCalendarImportPrefs remembers picks, includeFree and the owner email", async () => {
+    await importPieces([TOMORROW_SYNC]);
+
+    await dayStore.saveCalendarImportPrefs({ calendarPicks: { work: true, holidays: false }, includeFree: false, ownerEmail: "me@example.com" });
+
+    expect(await dayStore.getCalendarImportRecord()).toMatchObject({
+      calendarPicks: { work: true, holidays: false },
+      includeFree: false,
+      ownerEmail: "me@example.com",
+      pending: { [NEXT_DAY]: [TOMORROW_SYNC] },
+    });
   });
 });

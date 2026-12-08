@@ -49,6 +49,7 @@ All keys are namespaced under `pomDay.*` in `window.localStorage`.
 | `pomDay.dayBoundaryDefaults` | `{ dayStartTimeHhmm, dayEndTimeHhmm }` | Default planning window. Seeded with `07:00`/`19:00` on first read. |
 | `pomDay.recurringTemplates` | `RecurringTemplate[]` | Global recurring list. Seeded once with 4 defaults: Inbox zero, Read technical post, Exercise, Lunch. |
 | `pomDay.day.<YYYY-MM-DD>` | `DayBundle` | Per-day aggregate (see below). |
+| `pomDay.calendarImport` | `CalendarImportRecord` | Calendar file import prefs, status and pending days (see below). Absent until the first import or prefs save; reads fall back to defaults. |
 
 ### DayBundle
 
@@ -57,16 +58,45 @@ type DayBundle = {
   id: string;                      // stable per-day uuid
   dateIso: string;                 // matches the storage key suffix
   tasks: Task[];                   // user-defined work for the day
-  fixedEvents: FixedEvent[];       // manual calendar constraints
+  fixedEvents: FixedEvent[];       // calendar constraints, added by hand or imported
   dailyRecurring: DailyRecurringItem[]; // materialized from templates on first touch
   timeline: ScheduleBlock[];       // generator output + completion status
   timerSession: TimerSession;      // execution timer state for the day
+  dismissedImportIds?: string[];   // externalIds of imported events deleted from this day; absent = []
   createdAt: string;
   updatedAt: string;
 };
 ```
 
 The bundle is the unit of write — every `dayStore` mutation rewrites the whole bundle for its date. Bundle size is small (typical: a few KB) and well within `localStorage`'s ~5MB budget.
+
+`FixedEvent` has three optional fields for imported events:
+
+```ts
+source?: "import";     // absent = added by hand
+calendarKey?: string;  // which calendar in the export it came from; drives per-calendar replacement
+externalId?: string;   // `${UID}|${original occurrence start as UTC ISO}`; matches the event across re-imports
+```
+
+Imported events cannot be moved, renamed or made recurring (`updateTimelineEvent` and `promoteFixedEventToRecurringTemplate` return `{ ok: false }`). Deleting one appends its `externalId` to the day's `dismissedImportIds`, so a re-import does not bring it back. `clearDay` keeps them.
+
+### CalendarImportRecord
+
+```ts
+type CalendarImportRecord = {
+  calendarPicks: Record<string, boolean>; // calendar key -> ticked in the import dialog
+  includeFree: boolean;                   // "Include events marked free"; defaults to true
+  ownerEmail: string | null;              // used to detect declined events when the file doesn't name the owner
+  lastImportedAt: string | null;          // ISO; drives the Options menu status line
+  pending: Record<string, ImportInput[]>; // future dateIso -> imported pieces
+};
+```
+
+An import writes today's events straight into today's bundle. The next 6 days are parked in `pending` instead, because creating their bundles early would materialize their recurring items too soon. `applyPendingImport` merges a day's entry into its bundle when that day is opened, then deletes the entry. Dates before the current local date are pruned from `pending` on every read and write, and each import also drops the entries for its own "today" and earlier.
+
+### Migration note
+
+Everything the calendar import adds is optional: the `pomDay.calendarImport` key, the `FixedEvent` fields and `dismissedImportIds`. Existing data needs no changes, and `schemaVersion` stays `1`.
 
 ## Domain model
 
@@ -91,11 +121,16 @@ The bundle is the unit of write — every `dayStore` mutation rewrites the whole
 | `getEvents` / `replaceEvents` | Bulk replace fixed events with HH:MM and overlap dedupe. |
 | `generatePlan` | Run `planner.generatePlan` and replace `planned` blocks (preserving completed history). |
 | `resetAndGenerate` | Reset task statuses, recurring completions, and timer state, then regenerate. |
-| `clearDay` | Wipe tasks, events, recurring, timeline, and timer; reseed recurring from active templates. |
+| `clearDay` | Wipe tasks, manual events, recurring, timeline, and timer; reseed recurring from active templates. Imported events are kept. |
 | `getTimeline` | Return the day's `timeline` slice. |
 | `markBlockCompleted` | Mark a timeline block (and any source task) completed. |
 | `updateFocusSession` / `updateTimelineEvent` | Inline-edit a focus block + adjacent break, or a fixed event. |
 | `getTimerSession` / `upsertTimerSession` | Read or upsert the per-day execution timer. |
+| `getCalendarImportRecord` / `saveCalendarImportPrefs` | Read the import record (defaults when absent) or save the dialog's picks, `includeFree` and owner email. |
+| `importCalendarEvents` | Merge today's imported pieces and re-plan today; park the next 6 days in `pending`; set `lastImportedAt`. |
+| `applyPendingImport` | Merge a day's pending pieces into its bundle once, on open. |
+| `removeImportedEvents` | Remove today's imported events and dismissals, empty `pending`, clear `lastImportedAt`, re-plan. |
+| `countImportedEvents` | Count a day's imported events without creating its bundle. |
 
 Validation rules carried over from the previous backend:
 
