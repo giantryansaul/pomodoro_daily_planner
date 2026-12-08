@@ -374,6 +374,30 @@ describe('extractImportInputs', () => {
     expect(extract([noOwner], { fallbackOwnerEmail: null })).toHaveLength(1);
   });
 
+  it('skips a VEVENT without DTSTART and still imports the rest', () => {
+    const text = ics(
+      vevent('UID:nostart', 'SUMMARY:Broken'),
+      vevent('UID:ok', 'SUMMARY:Standup', 'DTSTART:20261129T170000Z', 'DTEND:20261129T173000Z'),
+    );
+    expect(extract([source(text)]).map((p) => p.title)).toEqual(['Standup']);
+  });
+
+  it('skips an event with a malformed date and still imports the rest', () => {
+    const text = ics(
+      vevent('UID:baddate', 'SUMMARY:Broken', 'DTSTART:2026XX29T170000Z', 'DTEND:20261129T173000Z'),
+      vevent('UID:ok', 'SUMMARY:Standup', 'DTSTART:20261129T170000Z', 'DTEND:20261129T173000Z'),
+    );
+    expect(extract([source(text)]).map((p) => p.title)).toEqual(['Standup']);
+  });
+
+  it('skips an unparsable calendar when another calendar parses', () => {
+    const good = ics(
+      vevent('UID:ok', 'SUMMARY:Standup', 'DTSTART:20261129T170000Z', 'DTEND:20261129T173000Z'),
+    );
+    const bad = source('BEGIN:VCALENDAR\r\nnot a calendar line\r\nEND:VCALENDAR', { key: 'broken' });
+    expect(extract([bad, source(good)]).map((p) => p.title)).toEqual(['Standup']);
+  });
+
   it('throws CalendarFileError for unparseable text', () => {
     expect(() => extract([source('BEGIN:VCALENDAR\r\nnot a calendar line\r\nEND:VCALENDAR')])).toThrow(
       CalendarFileError,

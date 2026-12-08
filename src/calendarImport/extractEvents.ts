@@ -143,7 +143,8 @@ function clipToDays(occurrence: Occurrence, dates: string[]): ImportInput[] {
  * Expands the calendars into day pieces for `dates` (consecutive local day keys): one piece per occurrence
  * per local day it overlaps. Skips all-day, cancelled and owner-declined events, and free events unless
  * `includeFree`. An occurrence in several calendars is kept once (first source wins), and dropped if any copy
- * is declined. Sorted by `startTimeIso`.
+ * is declined. Sorted by `startTimeIso`. A malformed series or unreadable calendar is skipped; throws
+ * `CalendarFileError` only when none of `sources` can be read.
  */
 export function extractImportInputs(
   sources: CalendarSource[],
@@ -154,16 +155,33 @@ export function extractImportInputs(
   const window = { start: localMidnight(dates[0]), end: localMidnight(addDaysIso(dates[dates.length - 1], 1)) };
 
   const byExternalId = new Map<string, Occurrence>();
+  let parsedSources = 0;
   for (const source of sources) {
+    let roots: Component[];
+    try {
+      roots = parseCalendars(source.icsText);
+    } catch {
+      continue; // An unreadable calendar is skipped; the import fails only when none can be read.
+    }
+    parsedSources += 1;
     const owner = (source.ownerEmail ?? opts.fallbackOwnerEmail)?.trim().toLowerCase() || null;
     const ctx = { calendarKey: source.key, owner, window };
-    for (const { uid, master, exceptions } of groupByUid(parseCalendars(source.icsText))) {
-      for (const occurrence of occurrencesOf(uid, master, exceptions, ctx)) {
+    for (const { uid, master, exceptions } of groupByUid(roots)) {
+      let occurrences: Occurrence[];
+      try {
+        occurrences = [...occurrencesOf(uid, master, exceptions, ctx)];
+      } catch {
+        continue; // A malformed series (e.g. no DTSTART, a bad date) is skipped whole.
+      }
+      for (const occurrence of occurrences) {
         const kept = byExternalId.get(occurrence.externalId);
         if (!kept) byExternalId.set(occurrence.externalId, occurrence);
         else if (occurrence.declined) kept.declined = true;
       }
     }
+  }
+  if (sources.length > 0 && parsedSources === 0) {
+    throw new CalendarFileError('That calendar file could not be read.');
   }
 
   return [...byExternalId.values()]
