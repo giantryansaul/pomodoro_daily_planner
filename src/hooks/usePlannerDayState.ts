@@ -11,7 +11,7 @@ import {
 import { newClientId } from "../planner/ids";
 import { normalizeRecurring } from "../planner/recurring";
 import { sortByStartTime } from "../planner/blocks";
-import { mapStoreEventsToClientRows, mapStoreTasksToClientRows } from "../planner/bootstrapMappers";
+import { mapStoreEventToClientRow, mapStoreEventsToClientRows, mapStoreTasksToClientRows } from "../planner/bootstrapMappers";
 import type { EventInput, RecurringItemTimed, TaskInput } from "../planner/types";
 import { formatDateParts, parseHhmmToMinutes } from "../planner/time";
 import type { DayBoundaryDefaults, ScheduleBlock as Block, TimerSession } from "../types";
@@ -123,13 +123,7 @@ export function usePlannerDayState(
       const clientIdByServerId = new Map(
         prev.filter((e) => e.serverId).map((e) => [e.serverId as string, e.clientId]),
       );
-      return ev.events.map((event) => ({
-        clientId: clientIdByServerId.get(event.id) ?? newClientId(),
-        serverId: event.id,
-        title: event.title,
-        startTime: event.startTimeIso.slice(11, 16),
-        endTime: event.endTimeIso.slice(11, 16),
-      }));
+      return ev.events.map((event) => mapStoreEventToClientRow(event, clientIdByServerId.get(event.id)));
     });
   }, []);
 

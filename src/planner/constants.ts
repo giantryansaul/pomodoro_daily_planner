@@ -7,6 +7,13 @@ export function localDateIso(date: Date): string {
   ].join("-");
 }
 
+/** `dateIso` (YYYY-MM-DD) moved by whole calendar days; DST-safe because it never goes through a local-time offset. */
+export function addDaysIso(dateIso: string, days: number): string {
+  const [year, month, day] = dateIso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
 /**
  * Calendar day string (YYYY-MM-DD) for planner UI and `dayStore` calls.
  * Evaluated once at module load (same semantics as the legacy `today` const); not suitable for multi-day navigation without refactor.

@@ -23,7 +23,15 @@ export type RecurringItemTimed = {
 };
 
 /** Client-side fixed event row (HH:MM strings). */
-export type EventInput = { clientId: string; serverId?: string; title: string; startTime: string; endTime: string };
+export type EventInput = {
+  clientId: string;
+  serverId?: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  /** True when the event came from an uploaded calendar file. */
+  imported: boolean;
+};
 
 export type CalendarItem = {
   id: string;
