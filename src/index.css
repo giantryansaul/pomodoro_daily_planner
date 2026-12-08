@@ -863,6 +863,10 @@ ol {
   box-shadow: var(--shadow-block);
 }
 
+.calendar-block-event.calendar-block-imported {
+  border-left: 3px dashed var(--timeline-calendar-border);
+}
+
 .calendar-block-recurring {
   background: var(--timeline-calendar-bg);
   border-color: var(--timeline-calendar-border);

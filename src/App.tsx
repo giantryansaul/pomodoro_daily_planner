@@ -89,6 +89,10 @@ function App() {
   const calendarItems = useMemo(() => buildCalendarItems(orderedTimeline), [orderedTimeline]);
   const timelineConflicts = useMemo(() => findTimelineConflicts(calendarItems), [calendarItems]);
   const conflictItemIds = useMemo(() => conflictingItemIds(timelineConflicts), [timelineConflicts]);
+  const importedEventIds = useMemo(
+    () => new Set(planner.events.filter((e) => e.imported && e.serverId).map((e) => e.serverId as string)),
+    [planner.events],
+  );
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -135,6 +139,7 @@ function App() {
                 calendarItems,
                 calendarNowLineStyle,
                 conflictItemIds,
+                importedEventIds,
               }}
               actions={{
                 ...timelineActions.dayCalendarActions,

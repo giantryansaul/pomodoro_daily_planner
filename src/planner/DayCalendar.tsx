@@ -28,6 +28,8 @@ export type DayCalendarView = {
   calendarNowLineStyle?: CSSProperties | null;
   /** Items that overlap something they should not; drawn with a warning outline. */
   conflictItemIds?: ReadonlySet<string>;
+  /** Fixed-event ids that came from a calendar file; their times are locked. */
+  importedEventIds: ReadonlySet<string>;
 };
 
 export type DayCalendarEdit = {
@@ -59,7 +61,7 @@ export type DayCalendarProps = {
 };
 
 export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
-  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds } = view;
+  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
   const {
     editingTimelineBlockId,
     timelineEditDraft,
@@ -186,8 +188,14 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
         {calendarItems.map((item) => {
           const block = item.block;
           const isActive = timer?.activeBlockId === block.id || timer?.activeBlockId === item.breakBlock?.id;
+          const isImported =
+            block.blockType === "fixed_event"
+            && Boolean(block.sourceEventId)
+            && importedEventIds.has(block.sourceEventId as string);
+          const canMove = !isImported && editingTimelineBlockId !== block.id;
           const showResize =
             (block.blockType === "fixed_event" || block.blockType === "recurring_event")
+            && !isImported
             && editingTimelineBlockId !== block.id;
           const isRecurringBlock = Boolean(block.sourceDailyRecurringId) || block.blockType === "recurring_event";
           const repeatActive = isRecurringBlock;
@@ -195,22 +203,21 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             isActive ? " active" : ""
           }${editingTimelineBlockId === block.id ? " editing" : ""}${showResize ? " calendar-block-resizable" : ""}${
             isRecurringBlock ? " calendar-block-is-recurring" : ""
-          }${conflictItemIds?.has(item.id) ? " calendar-block-conflict" : ""}`;
+          }${conflictItemIds?.has(item.id) ? " calendar-block-conflict" : ""}${
+            isImported ? " calendar-block-imported" : ""
+          }`;
 
           return (
             <div
               key={item.id}
               id={calendarItemDomId(item.id)}
               className={itemClassName}
+              title={isImported ? "Imported from your calendar file" : undefined}
               style={calendarItemStyleResolved(item, calendarBounds, calendarResize, calendarMoveDrag)}
             >
               <div
-                className={`calendar-block-main${editingTimelineBlockId === block.id ? "" : " calendar-block-drag-zone"}`}
-                onPointerDown={
-                  editingTimelineBlockId === block.id
-                    ? undefined
-                    : (e) => beginCalendarBlockMove(e, item)
-                }
+                className={`calendar-block-main${canMove ? " calendar-block-drag-zone" : ""}`}
+                onPointerDown={canMove ? (e) => beginCalendarBlockMove(e, item) : undefined}
                 role="presentation"
               >
                 <div className="calendar-block-header">
@@ -277,6 +284,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                       <>
                         {(block.blockType === "focus" || block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
                           <>
+                            {!isImported && (
                             <IconActionButton
                               className={repeatActive ? "calendar-icon-btn calendar-repeat-on" : "calendar-icon-btn"}
                               ariaLabel="Recurring"
@@ -287,6 +295,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                             >
                               <Repeat size={16} aria-hidden="true" />
                             </IconActionButton>
+                            )}
                             <IconActionButton
                               className="calendar-icon-btn"
                               ariaLabel="Remove from calendar"
@@ -298,6 +307,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                             </IconActionButton>
                           </>
                         )}
+                        {!isImported && (
                         <IconActionButton
                           className="calendar-icon-btn"
                           ariaLabel={`Edit ${block.label}`}
@@ -307,6 +317,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                         >
                           <Pencil size={16} aria-hidden="true" />
                         </IconActionButton>
+                        )}
                       </>
                     )}
                   </div>

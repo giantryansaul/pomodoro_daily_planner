@@ -243,12 +243,16 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                   </div>
                   <RowIconButtons
                     actions={[
-                      {
-                        ariaLabel: "Make recurring",
-                        title: "Make recurring",
-                        onPress: () => onPromoteFixedEventToRecurring(ev.serverId as string),
-                        icon: <Repeat size={16} aria-hidden="true" />,
-                      },
+                      ...(ev.imported
+                        ? []
+                        : [
+                            {
+                              ariaLabel: "Make recurring",
+                              title: "Make recurring",
+                              onPress: () => onPromoteFixedEventToRecurring(ev.serverId as string),
+                              icon: <Repeat size={16} aria-hidden="true" />,
+                            },
+                          ]),
                       {
                         ariaLabel: "Remove event from calendar",
                         title: "Remove from calendar",
