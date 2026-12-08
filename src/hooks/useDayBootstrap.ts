@@ -37,19 +37,22 @@ export function useDayBootstrap({
 
   const loadDay = useCallback(async (): Promise<void> => {
     const dateIso = PLANNER_DATE_ISO;
-    const [tasksData, recurringData, eventsData, timelineData, timerData, defaultsData] = await Promise.all([
+    const defaultsData = await dayStore.getDayBoundaryDefaults();
+    const dayStart = defaultsData.dayStartTimeHhmm ?? DEFAULT_DAY_START_TIME;
+    const dayEnd = defaultsData.dayEndTimeHhmm ?? DEFAULT_DAY_END_TIME;
+    setDayStartTime(dayStart);
+    setDayEndTime(dayEnd);
+
+    // Events an earlier import parked for this day land before the day is read.
+    await dayStore.applyPendingImport(dateIso, { dayStartTimeHhmm: dayStart, dayEndTimeHhmm: dayEnd });
+
+    const [tasksData, recurringData, eventsData, timelineData, timerData] = await Promise.all([
       dayStore.getTasks(dateIso),
       dayStore.getRecurring(dateIso),
       dayStore.getEvents(dateIso),
       dayStore.getTimeline(dateIso),
       dayStore.getTimerSession(dateIso),
-      dayStore.getDayBoundaryDefaults(),
     ]);
-
-    const dayStart = defaultsData.dayStartTimeHhmm ?? DEFAULT_DAY_START_TIME;
-    const dayEnd = defaultsData.dayEndTimeHhmm ?? DEFAULT_DAY_END_TIME;
-    setDayStartTime(dayStart);
-    setDayEndTime(dayEnd);
 
     setTasks(mapStoreTasksToClientRows(tasksData.tasks));
     setRecurring(normalizeRecurring(recurringData.recurring));

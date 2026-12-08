@@ -1,4 +1,4 @@
-import { ChevronUp, RotateCcw, Settings, Trash2 } from "lucide-react";
+import { CalendarPlus, ChevronUp, RotateCcw, Settings, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PLANNER_DATE_ISO, TIME_OPTIONS } from "./planner/constants";
 import { formatSelectTime } from "./planner/time";
@@ -14,6 +14,12 @@ type OptionsMenuProps = {
   onThemeChange: (theme: ThemeId) => void;
   onResetDay: () => void;
   onClearDay: () => void;
+  /** Status line for the last import, e.g. "Imported Nov 29, 9:02 AM · 6 events today"; null hides it. */
+  importStatus: string | null;
+  onImportFile: (file: File) => void;
+  onRemoveImported: () => void;
+  importError: string | null;
+  onDismissImportError: () => void;
 };
 
 /** Day settings and theme, tucked behind a button pinned to the bottom-right of the window. */
@@ -27,10 +33,16 @@ export function OptionsMenu({
   onThemeChange,
   onResetDay,
   onClearDay,
+  importStatus,
+  onImportFile,
+  onRemoveImported,
+  importError,
+  onDismissImportError,
 }: OptionsMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -106,6 +118,43 @@ export function OptionsMenu({
               <span>Clear day</span>
             </button>
           </div>
+
+          <hr className="options-menu-divider" />
+
+          <div className="options-menu-import">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".ics,.zip,text/calendar,application/zip"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // Cleared so choosing the same file again still fires a change.
+                event.target.value = "";
+                if (file) runAndClose(() => onImportFile(file));
+              }}
+            />
+            <button type="button" onClick={() => fileInputRef.current?.click()}>
+              <CalendarPlus size={16} aria-hidden="true" />
+              <span>Import calendar…</span>
+            </button>
+            {importStatus && (
+              <>
+                <p className="options-menu-import-status">{importStatus}</p>
+                <button type="button" className="options-menu-link" onClick={() => runAndClose(onRemoveImported)}>
+                  Remove imported events
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {importError && (
+        <div className="options-menu-notice" role="alert">
+          <span>{importError}</span>
+          <button type="button" className="options-menu-notice-dismiss" aria-label="Dismiss" onClick={onDismissImportError}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
       <button

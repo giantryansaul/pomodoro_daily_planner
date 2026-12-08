@@ -56,6 +56,7 @@ The app uses two primary modes for a day: **editing** and **timeline**.
 - User can add, edit, and remove fixed events for the selected day.
 - Events are treated as non-negotiable schedule constraints.
 - Duplicate or invalid event entries are ignored/rejected before timeline generation.
+- User can import events from an `.ics` calendar file (Google Calendar export: a `.zip` with one `.ics` per calendar, or a single `.ics`) via **Import calendar…** in the Options menu. The file is read in the browser only; today plus the next 6 days are imported, and re-importing replaces each imported calendar's events without touching manual ones.
 
 ### Plan generation
 
@@ -80,7 +81,7 @@ The app uses two primary modes for a day: **editing** and **timeline**.
 
 ## Non-goals (v1)
 
-- Calendar API sync/import.
+- Calendar API sync (live connection to Google Calendar or other providers). Importing an exported `.ics` file is in scope.
 - Obsidian note ingestion.
 - Evaluate with an AI agent to make a better plan or create new tasks.
 - Shared workspaces or multi-user accounts.

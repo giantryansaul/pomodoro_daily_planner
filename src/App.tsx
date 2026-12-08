@@ -19,6 +19,9 @@ import type { TimerSession } from "./types";
 import { usePlannerDayState } from "./hooks/usePlannerDayState";
 import { useTimerControls } from "./hooks/useTimerControls";
 import { useTimelineActions } from "./hooks/useTimelineActions";
+import { useCalendarImport } from "./hooks/useCalendarImport";
+import { ImportCalendarDialog } from "./calendarImport/ImportCalendarDialog";
+import { formatImportStatus } from "./calendarImport/importFlow";
 import { OptionsMenu } from "./OptionsMenu";
 import { useTheme } from "./theme";
 
@@ -51,6 +54,16 @@ function App() {
     refreshTasksFromStore: planner.refreshTasksFromStore,
     refreshEventsFromStore: planner.refreshEventsFromStore,
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
+  });
+
+  const calendarImport = useCalendarImport({
+    dayStartTime: planner.dayStartTime,
+    dayEndTime: planner.dayEndTime,
+    events: planner.events,
+    setTimer,
+    refreshEventsFromStore: planner.refreshEventsFromStore,
+    refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
+    setUnscheduledCount: planner.setUnscheduledCount,
   });
 
   const pomodoroTimerVariant = timerControls.timerUi.variant as TimerCardVariant;
@@ -161,6 +174,15 @@ function App() {
             />
           )}
 
+          {calendarImport.dialog && (
+            <ImportCalendarDialog
+              dialog={calendarImport.dialog}
+              onChange={calendarImport.updateDialog}
+              onCancel={calendarImport.cancelImport}
+              onConfirm={() => void calendarImport.confirmImport()}
+            />
+          )}
+
           <TimerColumn
             timer={{
               session: timer,
@@ -199,6 +221,15 @@ function App() {
         onThemeChange={setTheme}
         onResetDay={() => void planner.resetDay(setTimer, timelineActions.clearTimelineEdit)}
         onClearDay={() => void planner.clearDay(setTimer, timelineActions.clearTimelineEdit)}
+        importStatus={
+          calendarImport.status.lastImportedAt
+            ? formatImportStatus(calendarImport.status.lastImportedAt, calendarImport.status.todayCount)
+            : null
+        }
+        onImportFile={(file) => void calendarImport.chooseFile(file)}
+        onRemoveImported={() => void calendarImport.removeImported()}
+        importError={calendarImport.error}
+        onDismissImportError={calendarImport.clearError}
       />
     </main>
   );

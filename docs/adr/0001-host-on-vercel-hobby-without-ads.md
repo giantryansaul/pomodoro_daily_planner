@@ -18,5 +18,5 @@ Research in [docs/research/hosting-and-database.md](../research/hosting-and-data
 ## Consequences
 
 - Turning on ads means first moving to **Vercel Pro** ($20/month) or another host (Cloudflare Workers static assets was the free option in the research). Re-open this ADR then.
-- When calendar import needs accounts and sync, add the database separately. Supabase is the leading option: it is called from the browser, so it works on any host. Its free tier pauses projects after 1 week of inactivity.
+- Calendar import from an exported file (`docs/superpowers/specs/2026-11-29-ics-calendar-import-design.md`) runs entirely in the browser and needs no database. A database comes back only if live calendar sync is pursued; Supabase is then the leading option: it is called from the browser, so it works on any host. Its free tier pauses projects after 1 week of inactivity.
 - Hobby limits (100 GB transfer, 1M CDN requests per month) are far above what a new static app needs.
