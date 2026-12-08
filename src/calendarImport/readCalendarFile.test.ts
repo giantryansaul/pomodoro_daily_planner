@@ -33,6 +33,20 @@ describe('readCalendarFile', () => {
     expect(s.key).toBe('cal@x.com');
   });
 
+  it('keeps underscores inside the calendar id', () => {
+    const [s] = readCalendarFile('x.zip', zip({ 'Ryan Saul_first_last@corp.com.ics': ics('Ryan Saul') }));
+    expect(s.name).toBe('Ryan Saul');
+    expect(s.key).toBe('first_last@corp.com');
+    expect(s.ownerEmail).toBe('first_last@corp.com');
+  });
+
+  it('uses an email-like single-file name as the calendar id', () => {
+    const [s] = readCalendarFile('me@example.com.ics', strToU8(ics('Me')));
+    expect(s.name).toBe('Me');
+    expect(s.key).toBe('me@example.com');
+    expect(s.ownerEmail).toBe('me@example.com');
+  });
+
   it('reads a single .ics without an id in its name', () => {
     const [s] = readCalendarFile('basic.ics', strToU8(ics('Ryan')));
     expect(s.name).toBe('Ryan');
