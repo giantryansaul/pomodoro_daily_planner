@@ -1,5 +1,6 @@
 import { CalendarPlus, ChevronUp, RotateCcw, Settings, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { CalendarImportNotice } from "./hooks/useCalendarImport";
 import { PLANNER_DATE_ISO, TIME_OPTIONS } from "./planner/constants";
 import { formatSelectTime } from "./planner/time";
 import { THEMES, type ThemeId } from "./theme";
@@ -18,8 +19,8 @@ type OptionsMenuProps = {
   importStatus: string | null;
   onImportFile: (file: File) => void;
   onRemoveImported: () => void;
-  importError: string | null;
-  onDismissImportError: () => void;
+  importNotice: CalendarImportNotice | null;
+  onDismissImportNotice: () => void;
 };
 
 /** Day settings and theme, tucked behind a button pinned to the bottom-right of the window. */
@@ -36,8 +37,8 @@ export function OptionsMenu({
   importStatus,
   onImportFile,
   onRemoveImported,
-  importError,
-  onDismissImportError,
+  importNotice,
+  onDismissImportNotice,
 }: OptionsMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,10 +150,13 @@ export function OptionsMenu({
           </div>
         </div>
       )}
-      {importError && (
-        <div className="options-menu-notice" role="alert">
-          <span>{importError}</span>
-          <button type="button" className="options-menu-notice-dismiss" aria-label="Dismiss" onClick={onDismissImportError}>
+      {importNotice && (
+        <div
+          className={`options-menu-notice${importNotice.tone === "info" ? " is-info" : ""}`}
+          role={importNotice.tone === "info" ? "status" : "alert"}
+        >
+          <span>{importNotice.text}</span>
+          <button type="button" className="options-menu-notice-dismiss" aria-label="Dismiss" onClick={onDismissImportNotice}>
             <X size={16} aria-hidden="true" />
           </button>
         </div>

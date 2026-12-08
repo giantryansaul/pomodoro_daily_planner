@@ -39,7 +39,7 @@
 2. **The DST day (2026-11-01 in Los Angeles) is 25 hours long.** Day clipping must use local midnights, not `+24h`. Pinned in Task 3.
 3. **A deleted imported event stays gone on re-upload, and "Remove imported events" brings it back next time.** Pinned in Task 5.
 4. **Exceptions belong to their own series.** A moved recurring instance must land on its new day, and an exception VEVENT from a *different* UID must not attach to this series (the known `ical.js` pitfall). Pinned in Task 3.
-5. **Bad files fail cleanly.** A non-calendar file, a zip with no `.ics`, or a file with nothing in the window shows a readable message and changes no state. Pinned in Tasks 2 and 3; the message copy is in Task 6.
+5. **Bad files fail cleanly.** A non-calendar file or a zip with no `.ics` shows a readable error and changes no state. A file with nothing in the window still imports: it clears earlier imported events from the file's calendars, ticked or not (so a calendar emptied in Google clears here too) and shows an informational, not error, message. Pinned in Tasks 2 and 3; the message copy is in Task 6.
 
 ---
 

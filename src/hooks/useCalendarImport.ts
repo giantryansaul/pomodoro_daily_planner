@@ -23,6 +23,9 @@ export type CalendarImportDialogState = {
   ownerEmail: string;
 };
 
+/** A message under the Options menu: `error` when the import failed, `info` when it ran but found nothing. */
+export type CalendarImportNotice = { text: string; tone: "error" | "info" };
+
 export type CalendarImportDialogPatch = Partial<Pick<CalendarImportDialogState, "picks" | "includeFree" | "ownerEmail">>;
 
 export type UseCalendarImportArgs = {
@@ -51,7 +54,7 @@ export function useCalendarImport({
 }: UseCalendarImportArgs) {
   const [lastImportedAt, setLastImportedAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<CalendarImportDialogState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<CalendarImportNotice | null>(null);
   /** The email stored by an earlier import; while set, the dialog never asks for one. */
   const rememberedEmailRef = useRef<string | null>(null);
 
@@ -62,12 +65,12 @@ export function useCalendarImport({
   const plannerWindow = { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime };
 
   const chooseFile = useCallback(async (file: File): Promise<void> => {
-    setError(null);
+    setNotice(null);
     let sources: CalendarSource[];
     try {
       sources = readCalendarFile(file.name, new Uint8Array(await file.arrayBuffer()));
     } catch {
-      setError(CALENDAR_FILE_ERROR_MESSAGE);
+      setNotice({ text: CALENDAR_FILE_ERROR_MESSAGE, tone: "error" });
       return;
     }
     const record = await dayStore.getCalendarImportRecord();
@@ -105,7 +108,7 @@ export function useCalendarImport({
         { dates: importWindowDates(PLANNER_DATE_ISO), includeFree, fallbackOwnerEmail: ownerEmail },
       );
     } catch {
-      setError(CALENDAR_FILE_ERROR_MESSAGE);
+      setNotice({ text: CALENDAR_FILE_ERROR_MESSAGE, tone: "error" });
       return;
     }
 
@@ -128,7 +131,8 @@ export function useCalendarImport({
     clearTimelineEdit();
     const saved = await dayStore.getCalendarImportRecord();
     setLastImportedAt(saved.lastImportedAt);
-    setError(pieces.length === 0 ? NO_EVENTS_IN_WINDOW_MESSAGE : null);
+    // Still a successful import: the ticked calendars' earlier imported events are cleared.
+    setNotice(pieces.length === 0 ? { text: NO_EVENTS_IN_WINDOW_MESSAGE, tone: "info" } : null);
   };
 
   const removeImported = async (): Promise<void> => {
@@ -139,10 +143,10 @@ export function useCalendarImport({
     await refreshTimelineAndRelated(setTimer);
     clearTimelineEdit();
     setLastImportedAt(null);
-    setError(null);
+    setNotice(null);
   };
 
-  const clearError = useCallback((): void => setError(null), []);
+  const clearNotice = useCallback((): void => setNotice(null), []);
 
   return {
     status: { lastImportedAt, todayCount: events.filter((event) => event.imported).length },
@@ -152,7 +156,7 @@ export function useCalendarImport({
     confirmImport,
     cancelImport,
     removeImported,
-    error,
-    clearError,
+    notice,
+    clearNotice,
   };
 }

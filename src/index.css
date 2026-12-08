@@ -1460,6 +1460,13 @@ ol {
   box-shadow: 0 6px 20px rgb(var(--shadow-rgb) / 14%);
 }
 
+.options-menu-notice.is-info {
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
 .options-menu-notice span {
   flex: 1;
 }

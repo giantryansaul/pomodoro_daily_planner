@@ -234,8 +234,8 @@ function App() {
         }
         onImportFile={(file) => void calendarImport.chooseFile(file)}
         onRemoveImported={() => void calendarImport.removeImported()}
-        importError={calendarImport.error}
-        onDismissImportError={calendarImport.clearError}
+        importNotice={calendarImport.notice}
+        onDismissImportNotice={calendarImport.clearNotice}
       />
     </main>
   );
