@@ -64,6 +64,7 @@ function App() {
     refreshEventsFromStore: planner.refreshEventsFromStore,
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
     setUnscheduledCount: planner.setUnscheduledCount,
+    clearTimelineEdit: timelineActions.clearTimelineEdit,
   });
 
   const pomodoroTimerVariant = timerControls.timerUi.variant as TimerCardVariant;

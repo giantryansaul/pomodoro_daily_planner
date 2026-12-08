@@ -34,6 +34,8 @@ export type UseCalendarImportArgs = {
   refreshEventsFromStore: () => Promise<void>;
   refreshTimelineAndRelated: (setTimer: Dispatch<SetStateAction<TimerSession | null>>) => Promise<void>;
   setUnscheduledCount: Dispatch<SetStateAction<number>>;
+  /** Closes an open timeline edit, whose block a re-plan may have moved or removed. */
+  clearTimelineEdit: () => void;
 };
 
 /** Reads a calendar export, lets the user pick calendars in a dialog, and imports the 7-day window. */
@@ -45,6 +47,7 @@ export function useCalendarImport({
   refreshEventsFromStore,
   refreshTimelineAndRelated,
   setUnscheduledCount,
+  clearTimelineEdit,
 }: UseCalendarImportArgs) {
   const [lastImportedAt, setLastImportedAt] = useState<string | null>(null);
   const [dialog, setDialog] = useState<CalendarImportDialogState | null>(null);
@@ -122,6 +125,7 @@ export function useCalendarImport({
     setUnscheduledCount(result.unscheduledTasks.length);
     await refreshEventsFromStore();
     await refreshTimelineAndRelated(setTimer);
+    clearTimelineEdit();
     const saved = await dayStore.getCalendarImportRecord();
     setLastImportedAt(saved.lastImportedAt);
     setError(pieces.length === 0 ? NO_EVENTS_IN_WINDOW_MESSAGE : null);
@@ -133,6 +137,7 @@ export function useCalendarImport({
     setUnscheduledCount(result.unscheduledTasks.length);
     await refreshEventsFromStore();
     await refreshTimelineAndRelated(setTimer);
+    clearTimelineEdit();
     setLastImportedAt(null);
     setError(null);
   };

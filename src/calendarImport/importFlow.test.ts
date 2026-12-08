@@ -29,6 +29,10 @@ describe("defaultCalendarPicks", () => {
       new: true,
     });
   });
+
+  it("forces the only calendar in a file to be picked even if remembered as unticked", () => {
+    expect(defaultCalendarPicks([source("holidays", null)], { holidays: false })).toEqual({ holidays: true });
+  });
 });
 
 describe("needsOwnerEmail", () => {
@@ -51,5 +55,11 @@ describe("formatImportStatus", () => {
   it("shows the local import time and today's count", () => {
     const importedAt = new Date(2026, 10, 29, 9, 2).toISOString();
     expect(formatImportStatus(importedAt, 6, "en-US")).toBe("Imported Nov 29, 9:02 AM · 6 events today");
+  });
+
+  it("uses the singular for one event and the plural for none", () => {
+    const importedAt = new Date(2026, 10, 29, 9, 2).toISOString();
+    expect(formatImportStatus(importedAt, 1, "en-US")).toBe("Imported Nov 29, 9:02 AM · 1 event today");
+    expect(formatImportStatus(importedAt, 0, "en-US")).toBe("Imported Nov 29, 9:02 AM · 0 events today");
   });
 });

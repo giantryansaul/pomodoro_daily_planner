@@ -13,11 +13,15 @@ export function importWindowDates(todayIso: string): string[] {
   return Array.from({ length: IMPORT_WINDOW_DAYS }, (_, offset) => addDaysIso(todayIso, offset));
 }
 
-/** Each calendar's remembered pick; calendars never seen before start ticked. */
+/**
+ * Each calendar's remembered pick; calendars never seen before start ticked. The only calendar in a file
+ * is always ticked, because the dialog shows no checklist to change it.
+ */
 export function defaultCalendarPicks(
   sources: CalendarSource[],
   rememberedPicks: Record<string, boolean>,
 ): Record<string, boolean> {
+  if (sources.length === 1) return { [sources[0].key]: true };
   return Object.fromEntries(sources.map((source) => [source.key, rememberedPicks[source.key] ?? true]));
 }
 
@@ -39,5 +43,5 @@ export function formatImportStatus(lastImportedAt: string, todayCount: number, l
   const at = new Date(lastImportedAt);
   const day = at.toLocaleDateString(locale, { month: "short", day: "numeric" });
   const time = at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
-  return `Imported ${day}, ${time} · ${todayCount} events today`;
+  return `Imported ${day}, ${time} · ${todayCount} ${todayCount === 1 ? "event" : "events"} today`;
 }
