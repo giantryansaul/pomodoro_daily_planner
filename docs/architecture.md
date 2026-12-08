@@ -118,7 +118,7 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 | `getTasks` / `replaceTasks` | Bulk replace the day's task list. |
 | `getRecurring` / `updateRecurring` | Read materialized recurring items; apply per-day completion or timed/template edits. |
 | `createRecurringTemplateForDay` | Append to global templates and re-materialize the day. |
-| `getEvents` / `replaceEvents` | Bulk replace fixed events with HH:MM and overlap dedupe. |
+| `getEvents` / `replaceEvents` | Bulk replace fixed events with HH:MM and overlap dedupe. `replaceEvents` drops import fields, so it is not for imported events. |
 | `generatePlan` | Run `planner.generatePlan` and replace `planned` blocks (preserving completed history). |
 | `resetAndGenerate` | Reset task statuses, recurring completions, and timer state, then regenerate. |
 | `clearDay` | Wipe tasks, manual events, recurring, timeline, and timer; reseed recurring from active templates. Imported events are kept. |
@@ -130,7 +130,6 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 | `importCalendarEvents` | Merge today's imported pieces and re-plan today; park the next 6 days in `pending`; set `lastImportedAt`. |
 | `applyPendingImport` | Merge a day's pending pieces into its bundle once, on open. |
 | `removeImportedEvents` | Remove today's imported events and dismissals, empty `pending`, clear `lastImportedAt`, re-plan. |
-| `countImportedEvents` | Count a day's imported events without creating its bundle. |
 
 Validation rules carried over from the previous backend:
 

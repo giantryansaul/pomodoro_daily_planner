@@ -202,7 +202,7 @@ export function usePlannerDayState(
     setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
     clearTimelineEdit: () => void,
   ): Promise<void> => {
-    const confirmed = window.confirm("Clear today's tasks and events, and reset recurring tasks to defaults?");
+    const confirmed = window.confirm("Clear today's tasks and manually added events, and reset recurring tasks to defaults? Imported calendar events are kept.");
     if (!confirmed) return;
     const clearData = await dayStore.clearDay(PLANNER_DATE_ISO);
     setTasks([]);

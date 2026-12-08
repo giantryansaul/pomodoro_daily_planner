@@ -337,16 +337,15 @@ describe("dayStore calendar import", () => {
   afterEach(() => vi.useRealTimers());
 
   it("importCalendarEvents puts today's pieces on the timeline as fixed_event blocks", async () => {
-    const { todayCount } = await importPieces([STANDUP, TOMORROW_SYNC]);
+    await importPieces([STANDUP, TOMORROW_SYNC]);
 
-    expect(todayCount).toBe(1);
+    expect(await importedEvents()).toHaveLength(1);
     const [event] = await importedEvents();
     expect(event).toMatchObject({ title: "Standup", source: "import", calendarKey: "work", externalId: "standup|1" });
     const { blocks } = await dayStore.getTimeline(DAY);
     const eventBlocks = blocks.filter((b) => b.blockType === "fixed_event" && b.sourceEventId === event!.id);
     expect(eventBlocks).toHaveLength(1);
     expect(eventBlocks[0]).toMatchObject({ startTimeIso: STANDUP.startTimeIso, endTimeIso: STANDUP.endTimeIso });
-    expect(await dayStore.countImportedEvents(DAY)).toBe(1);
     expect((await dayStore.getCalendarImportRecord()).lastImportedAt).not.toBeNull();
   });
 
@@ -464,9 +463,8 @@ describe("dayStore calendar import", () => {
     const [event] = await importedEvents();
 
     expect((await dayStore.removeFixedEventById(DAY, event!.id, WINDOW)).ok).toBe(true);
-    const { todayCount } = await importPieces([STANDUP]);
+    await importPieces([STANDUP]);
 
-    expect(todayCount).toBe(0);
     expect(await importedEvents()).toEqual([]);
   });
 

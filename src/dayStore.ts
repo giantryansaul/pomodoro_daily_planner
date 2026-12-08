@@ -1064,6 +1064,7 @@ export const dayStore = {
     return { dayPlanId: bundle.id, events: bundle.fixedEvents };
   },
 
+  /** Rebuilds events without import fields (`source`, `calendarKey`, `externalId`); never use it for imported events. */
   async replaceEvents(dateIso: string, events: EventInput[]): Promise<void> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const replacedEventIds = new Set(bundle.fixedEvents.map((event) => event.id));
@@ -1456,7 +1457,7 @@ export const dayStore = {
     pieces: ImportInput[],
     replacedCalendarKeys: string[],
     plannerWindow: PlannerWindowInput,
-  ): Promise<{ result: PlannerResult; todayCount: number }> {
+  ): Promise<PlannerResult> {
     const replaced = new Set(replacedCalendarKeys);
     const piecesFor = (dateIso: string): ImportInput[] => pieces.filter((piece) => piece.dateIso === dateIso);
 
@@ -1476,8 +1477,7 @@ export const dayStore = {
 
     const bundle = loadOrCreateDayBundle(todayIso);
     mergeImportedIntoBundle(bundle, piecesFor(todayIso), replaced);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { result, todayCount: bundle.fixedEvents.filter(isImportedEvent).length };
+    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
   },
 
   /**
@@ -1513,11 +1513,6 @@ export const dayStore = {
     const record = readCalendarImportRecord();
     writeCalendarImportRecord({ ...record, pending: {}, lastImportedAt: null });
     return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-  },
-
-  /** Reads without creating the day's bundle. */
-  async countImportedEvents(dateIso: string): Promise<number> {
-    return readDayBundleRaw(dateIso)?.fixedEvents.filter(isImportedEvent).length ?? 0;
   },
 
   async getTimerSession(dateIso: string): Promise<{ dayPlanId: string; session: TimerSession }> {

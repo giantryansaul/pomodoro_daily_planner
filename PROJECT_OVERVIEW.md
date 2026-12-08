@@ -30,16 +30,17 @@ If you are making changes, start here and follow this order:
 - Same-page daily editing workspace with task, recurring, and event panels.
 - Daily recurring checklist with per-day completion.
 - Manual fixed-event input for schedule constraints.
+- Importing calendar events from an `.ics` file or Google Calendar export zip, chosen by hand in the Options menu.
 - Pomodoro schedule generation with 25/5 defaults.
 - Calendar timeline view with an active timer panel.
 - Timeline edit/recalculate flow for revising the day after generation.
 
 ### Out of scope for v1
 
-- Calendar provider integration.
+- Live calendar provider integration or sync (file import, above, is in scope).
 - Obsidian integration.
 - Multi-user accounts, cloud sync, and remote APIs.
-- Calendar write-back and automatic meeting import.
+- Calendar write-back and automatic meeting import; calendar import is a manual file upload.
 - Customizations for user preferences beyond day boundaries.
 - Cross-device sync. Data is per-browser only.
 

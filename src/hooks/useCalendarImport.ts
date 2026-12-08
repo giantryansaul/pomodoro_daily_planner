@@ -119,7 +119,7 @@ export function useCalendarImport({
       ownerEmail,
     });
     // Every calendar in the file is replaced, so an unticked one loses its earlier imported events.
-    const { result } = await dayStore.importCalendarEvents(
+    const result = await dayStore.importCalendarEvents(
       PLANNER_DATE_ISO,
       pieces,
       sources.map((source) => source.key),
