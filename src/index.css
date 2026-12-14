@@ -1542,3 +1542,84 @@ ol {
     grid-template-columns: 1fr;
   }
 }
+
+/* Task list: add form and placement markers */
+.add-task-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.add-task-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.add-task-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.add-task-count {
+  min-width: 1ch;
+  text-align: center;
+  color: var(--ink);
+}
+
+.add-task-submit {
+  padding: 0.35rem 0.7rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+
+.timeline-task-list-row.is-not-placed {
+  border-style: dashed;
+  border-color: var(--warning);
+}
+
+.timeline-task-list-row.is-partial {
+  border-left: 3px solid var(--warning);
+}
+
+.task-placement-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--warning);
+  white-space: nowrap;
+}
+
+.task-placement-marker.is-not-placed {
+  font-weight: 600;
+}
+
+.task-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.timeline-row-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.task-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}

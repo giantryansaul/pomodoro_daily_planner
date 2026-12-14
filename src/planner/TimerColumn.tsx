@@ -1,5 +1,5 @@
-import { Apple, Coffee, Pause, Play, Repeat, RotateCcw, SkipForward, Trash2 } from "lucide-react";
-import type { TimerSession } from "../types";
+import { Apple, Circle, CircleDot, Coffee, GripVertical, Pause, Play, Repeat, RotateCcw, SkipForward, Trash2 } from "lucide-react";
+import type { ScheduleBlock, TimerSession } from "../types";
 import {
   DEFAULT_RECURRING_CALENDAR_END_TIME,
   DEFAULT_RECURRING_CALENDAR_START_TIME,
@@ -10,7 +10,9 @@ import { IconActionButton } from "./IconActionButton";
 import { clampRecurringPomosForUi } from "./recurring";
 import type { EventInput, RecurringItemTimed, TaskInput, TimerCardVariant } from "./types";
 import { formatSelectTime, formatTimer } from "./time";
+import { focusBlockCountsByTaskId, placementLabel, taskPlacementStatus } from "./taskPlacement";
 import { TimerCard } from "./TimerCard";
+import { AddTaskForm } from "./timerColumn/AddTaskForm";
 import { CompletionToggle } from "./timerColumn/CompletionToggle";
 import { PomodoroAdjustButtons } from "./timerColumn/PomodoroAdjustButtons";
 import { RowIconButtons } from "./timerColumn/RowIconButtons";
@@ -38,9 +40,12 @@ export type TimerColumnLists = {
   recurringTaskRows: RecurringItemTimed[];
   recurringCalendarRows: RecurringItemTimed[];
   events: EventInput[];
+  timeline: ScheduleBlock[];
 };
 
 export type TimerColumnTaskActions = {
+  onAddTask: (title: string, pomodoros: number) => void;
+  onMoveTaskBackToList: (taskId: string) => void;
   onAdjustTimelineTaskPomodoros: (serverId: string, delta: number) => void;
   onPromoteAdhocTaskToRecurring: (serverId: string) => void;
   onRemoveAdhocTask: (serverId: string) => void;
@@ -64,8 +69,10 @@ export type TimerColumnProps = {
 export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerColumnProps) {
   const { session, variant, label, remainingSeconds, progressPercent, almostDone } = timer;
   const { onStartTimer, onTogglePause, onResetPomodoroTimer, onGoToNextBreak, onSkipToNextFocus } = timerActions;
-  const { dateIso, tasks, recurringTaskRows, recurringCalendarRows, events } = lists;
+  const { dateIso, tasks, recurringTaskRows, recurringCalendarRows, events, timeline } = lists;
+  const focusCounts = focusBlockCountsByTaskId(timeline);
   const {
+    onAddTask,
     onAdjustTimelineTaskPomodoros,
     onPromoteAdhocTaskToRecurring,
     onRemoveAdhocTask,
@@ -141,17 +148,36 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
         />
         <div className="panel timeline-task-list">
           <h4>Today&apos;s Tasks</h4>
+          <AddTaskForm onAdd={onAddTask} />
           <ul className="timeline-task-list-items">
             {tasks
               .filter((task) => task.serverId)
               .map((task) => {
                 const pomos = task.estimatedPomodoros ?? 1;
+                const placement = taskPlacementStatus(task, focusCounts.get(task.serverId as string) ?? 0);
+                const label = placementLabel(placement);
+                const canDrag = placement.state === "not_placed" || placement.state === "partial";
                 return (
-                  <li key={task.serverId} className="timeline-task-list-row">
+                  <li key={task.serverId} className={`timeline-task-list-row is-${placement.state.replace("_", "-")}`}>
                     <div className="timeline-task-list-main">
+                      <div className="task-title-line">
+                      {canDrag && (
+                        <span className="task-drag-handle" aria-label="Drag to calendar">
+                          <GripVertical size={14} aria-hidden="true" />
+                        </span>
+                      )}
                       <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
                         {task.title}
                       </span>
+                      {label && (
+                        <span className={`task-placement-marker is-${placement.state.replace("_", "-")}`}>
+                          {placement.state === "partial"
+                            ? <CircleDot size={12} aria-hidden="true" />
+                            : <Circle size={12} aria-hidden="true" />}
+                          {label}
+                        </span>
+                      )}
+                      </div>
                       <PomodoroAdjustButtons
                         disableAdd={pomos >= MAX_POMODORO}
                         disableRemove={pomos <= MIN_POMODORO}
@@ -163,7 +189,8 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                       actions={[
                         {
                           ariaLabel: "Make recurring",
-                          title: "Make recurring",
+                          title: placement.placed === 0 ? "Put it on the calendar first" : "Make recurring",
+                          disabled: placement.placed === 0,
                           onPress: () => onPromoteAdhocTaskToRecurring(task.serverId as string),
                           icon: <Repeat size={16} aria-hidden="true" />,
                         },

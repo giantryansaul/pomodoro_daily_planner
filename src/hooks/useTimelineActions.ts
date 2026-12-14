@@ -206,6 +206,18 @@ export function useTimelineActions({
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
   }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
+  const addTask = useCallback(async (title: string, pomodoros: number): Promise<void> => {
+    const res = await dayStore.addTask(PLANNER_DATE_ISO, { title, estimatedPomodoros: pomodoros });
+    if (!res.ok) return;
+    await refreshTasksFromStore();
+  }, [refreshTasksFromStore]);
+
+  const moveTaskBackToList = useCallback(async (taskId: string): Promise<void> => {
+    const res = await dayStore.unplaceTask(PLANNER_DATE_ISO, taskId);
+    if (!res.ok) return;
+    await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
+
   const removeAdhocTask = useCallback(async (serverId: string): Promise<void> => {
     const res = await dayStore.removeTaskById(PLANNER_DATE_ISO, serverId);
     if (!res.ok) return;
@@ -382,13 +394,16 @@ export function useTimelineActions({
     onRevertBlock: revertBlockFromCalendar,
     onCalendarRepeatClick: handleCalendarRepeatClick,
     onRemoveCalendarBlock: removeCalendarBlock,
+    onMoveTaskBackToList: (taskId) => { void moveTaskBackToList(taskId); },
     onCommitCalendarMove: commitCalendarMove,
     onCommitEventResize: handleCommitEventResize,
     onOpenSlotAddEvent: () => {},
     onOpenSlotAddTask: () => {},
-  }), [commitCalendarMove, completeBlock, handleCalendarRepeatClick, handleCommitEventResize, playBlock, removeCalendarBlock, revertBlockFromCalendar]);
+  }), [commitCalendarMove, completeBlock, handleCalendarRepeatClick, handleCommitEventResize, moveTaskBackToList, playBlock, removeCalendarBlock, revertBlockFromCalendar]);
 
   const timerColumnTaskActions: TimerColumnTaskActions = useMemo(() => ({
+    onAddTask: (title, pomodoros) => { void addTask(title, pomodoros); },
+    onMoveTaskBackToList: (taskId) => { void moveTaskBackToList(taskId); },
     onAdjustTimelineTaskPomodoros: (serverId, delta) => { void adjustTimelineTaskPomodoros(serverId, delta); },
     onPromoteAdhocTaskToRecurring: (serverId) => { void promoteAdhocTaskToRecurring(serverId); },
     onRemoveAdhocTask: (serverId) => { void removeAdhocTask(serverId); },
@@ -401,6 +416,8 @@ export function useTimelineActions({
     onRemoveFixedEventRow: (serverId) => { void removeFixedEventRow(serverId); },
     onDemoteRecurringCalendarRow: (id) => { void demoteRecurringCalendarRow(id); },
   }), [
+    addTask,
+    moveTaskBackToList,
     adjustRecurringPomodorosByDelta,
     adjustTimelineTaskPomodoros,
     deleteRecurringTemplateForItem,

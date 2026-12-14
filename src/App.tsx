@@ -202,6 +202,7 @@ function App() {
               recurringTaskRows: planner.recurringTaskRows,
               recurringCalendarRows: planner.recurringCalendarRows,
               events: planner.events,
+              timeline: planner.timeline,
             }}
             taskActions={timelineActions.timerColumnTaskActions}
           />

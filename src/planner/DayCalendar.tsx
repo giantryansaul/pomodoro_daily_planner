@@ -1,4 +1,4 @@
-import { Apple, CalendarArrowDown, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, X } from "lucide-react";
+import { Apple, CalendarArrowDown, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { useRef } from "react";
@@ -48,6 +48,7 @@ export type DayCalendarActions = {
   onRevertBlock: (blockId: string) => Promise<void>;
   onCalendarRepeatClick: (block: Block) => Promise<void>;
   onRemoveCalendarBlock: (block: Block) => Promise<void>;
+  onMoveTaskBackToList: (taskId: string) => void;
   onCommitCalendarMove: (item: CalendarItem, deltaMinutes: number) => Promise<void>;
   onCommitEventResize: (block: Block, finalEndIso: string) => Promise<void>;
   onOpenSlotAddEvent: (draft: { title: string; startHhmm: string; endHhmm: string }) => void;
@@ -77,6 +78,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
     onRevertBlock,
     onCalendarRepeatClick,
     onRemoveCalendarBlock,
+    onMoveTaskBackToList,
     onCommitCalendarMove,
     onCommitEventResize,
     onOpenSlotAddEvent,
@@ -300,6 +302,17 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                             >
                               <Repeat size={16} aria-hidden="true" />
                             </IconActionButton>
+                            )}
+                            {block.blockType === "focus" && block.sourceTaskId && !block.sourceDailyRecurringId && (
+                              <IconActionButton
+                                className="calendar-icon-btn"
+                                ariaLabel="Back to list"
+                                title="Back to list"
+                                stopPointerPropagation
+                                onPress={() => onMoveTaskBackToList(block.sourceTaskId as string)}
+                              >
+                                <Undo2 size={16} aria-hidden="true" />
+                              </IconActionButton>
                             )}
                             <IconActionButton
                               className="calendar-icon-btn"
