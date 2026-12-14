@@ -1,11 +1,11 @@
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
 import { ConflictBanner } from "./planner/ConflictBanner";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import { PLANNER_DATE_ISO } from "./planner/constants";
-import { nextOpenSlotBand } from "./planner/nextSlotBand";
+import { keyboardPlacementStartIso, nextOpenSlotBand } from "./planner/nextSlotBand";
 import { busyRangesFromTimeline, nextOpenSlot } from "./planner/placement";
 import { firstTaskWithRoom, focusBlockCountsByTaskId } from "./planner/taskPlacement";
 import { DayCalendar, type GhostPomodoro } from "./planner/DayCalendar";
@@ -105,17 +105,25 @@ function App() {
     dayEndIso,
     onDrop: timelineActions.placeDraggedTask,
   });
-  const nextSlotProp = useMemo(() => {
-    const slot = nextOpenSlot({
+  const openSlot = useMemo(
+    () => nextOpenSlot({
       nowMs: nowTick,
       dayStartMs: new Date(isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayStartTime)).getTime(),
       dayEndMs: new Date(dayEndIso).getTime(),
       busy: busyRangesFromTimeline(planner.timeline),
-    });
-    const task = firstTaskWithRoom(planner.tasks, focusBlockCountsByTaskId(planner.timeline));
-    return nextOpenSlotBand(slot, task);
-  }, [dayEndIso, nowTick, planner.dayStartTime, planner.tasks, planner.timeline]);
+    }),
+    [dayEndIso, nowTick, planner.dayStartTime, planner.timeline],
+  );
+  const nextSlotProp = useMemo(
+    () => nextOpenSlotBand(openSlot, firstTaskWithRoom(planner.tasks, focusBlockCountsByTaskId(planner.timeline))),
+    [openSlot, planner.tasks, planner.timeline],
+  );
   const { placeDraggedTask } = timelineActions;
+  /** Enter or Space on a task's drag handle places it at the next open slot, as the band's click does. */
+  const placeTaskFromKeyboard = useCallback((taskId: string, clickDetail: number) => {
+    const startIso = keyboardPlacementStartIso(clickDetail, openSlot);
+    if (startIso) void placeDraggedTask(taskId, startIso);
+  }, [openSlot, placeDraggedTask]);
   const nextOpenSlotForCalendar = useMemo(
     () => nextSlotProp && {
       startIso: nextSlotProp.startIso,
@@ -258,7 +266,11 @@ function App() {
               timeline: planner.timeline,
             }}
             taskActions={timelineActions.timerColumnTaskActions}
-            taskDrag={{ draggingTaskId: listDrag?.taskId ?? null, onBeginTaskDrag: beginListTaskDrag }}
+            taskDrag={{
+              draggingTaskId: listDrag?.taskId ?? null,
+              onBeginTaskDrag: beginListTaskDrag,
+              onActivateTaskHandle: placeTaskFromKeyboard,
+            }}
           />
 
         </section>

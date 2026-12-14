@@ -63,6 +63,8 @@ export type TimerColumnTaskActions = {
 export type TimerColumnTaskDrag = {
   draggingTaskId: string | null;
   onBeginTaskDrag: (event: React.PointerEvent, task: { taskId: string; title: string; remaining: number }) => void;
+  /** A click on the handle; `clickDetail` 0 (Enter or Space) places the task at the next open slot. */
+  onActivateTaskHandle: (taskId: string, clickDetail: number) => void;
 };
 
 export type TimerColumnProps = {
@@ -173,7 +175,8 @@ export function TimerColumn({ timer, timerActions, lists, taskActions, taskDrag 
                     <div className="timeline-task-list-main">
                       <div className="task-title-line">
                         {canDrag && (
-                          <span
+                          <button
+                            type="button"
                             className="task-drag-handle"
                             aria-label="Drag to calendar"
                             onPointerDown={(event) => taskDrag.onBeginTaskDrag(event, {
@@ -181,9 +184,10 @@ export function TimerColumn({ timer, timerActions, lists, taskActions, taskDrag 
                               title: task.title,
                               remaining: placement.total - placement.placed,
                             })}
+                            onClick={(event) => taskDrag.onActivateTaskHandle(task.serverId as string, event.detail)}
                           >
                             <GripVertical size={14} aria-hidden="true" />
-                          </span>
+                          </button>
                         )}
                         <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
                           {task.title}

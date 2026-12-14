@@ -44,7 +44,11 @@ export function AddTaskForm({ onAdd }: AddTaskFormProps) {
         >
           <Minus size={14} aria-hidden="true" />
         </IconActionButton>
-        <span className="add-task-count" aria-label={`${pomodoros} pomodoros`}>{pomodoros}</span>
+        {/* Announced when More or Fewer changes it; the bare digit is hidden from screen readers. */}
+        <span className="add-task-count" aria-live="polite">
+          <span aria-hidden="true">{pomodoros}</span>
+          <span className="visually-hidden">{`${pomodoros} pomodoros`}</span>
+        </span>
         <IconActionButton
           className="timeline-row-icon-btn"
           ariaLabel="More pomodoros"

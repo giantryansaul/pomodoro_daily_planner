@@ -19,3 +19,13 @@ export function nextOpenSlotBand(
     taskTitle: task.title,
   };
 }
+
+/**
+ * Where a keyboard activation of a task's drag handle places the task: the next open slot's start, the same
+ * start the band's click uses. A click with `detail` 0 comes from Enter or Space; a mouse click (`detail` 1 or
+ * more) ends a pointer drag, which handles its own drop. `null` means do nothing.
+ */
+export function keyboardPlacementStartIso(clickDetail: number, slot: { startMs: number } | null): string | null {
+  if (clickDetail !== 0 || !slot) return null;
+  return new Date(slot.startMs).toISOString();
+}
