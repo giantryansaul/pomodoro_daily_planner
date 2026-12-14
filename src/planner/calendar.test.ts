@@ -1,6 +1,14 @@
+process.env.TZ = "America/Los_Angeles";
+
 import { describe, expect, it } from "vitest";
 import type { ScheduleBlock } from "../types";
-import { buildCalendarItems, conflictingItemIds, countTimelineConflicts, findTimelineConflicts } from "./calendar";
+import {
+  buildCalendarItems,
+  conflictingItemIds,
+  countTimelineConflicts,
+  findTimelineConflicts,
+  pointerToStartMs,
+} from "./calendar";
 
 const DAY = "2026-11-28";
 
@@ -90,5 +98,20 @@ describe("findTimelineConflicts / countTimelineConflicts", () => {
     const conflicts = findTimelineConflicts(items);
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ item: { id: "broken" }, other: null });
+  });
+});
+
+describe("pointerToStartMs", () => {
+  const bounds = { startHour: 7, endHour: 19, totalMinutes: 720 };
+  const gridRect = { top: 100, height: 1200 };
+
+  it("pointerToStartMs maps the grid height to local time, rounded to 5 minutes", () => {
+    // 605px of 1200px over 07:00-19:00 is 13:03, which rounds to 13:05.
+    expect(pointerToStartMs(100 + 605, gridRect, bounds, DAY)).toBe(new Date(`${DAY}T13:05:00`).getTime());
+  });
+
+  it("pointerToStartMs returns null above and below the grid", () => {
+    expect(pointerToStartMs(99, gridRect, bounds, DAY)).toBeNull();
+    expect(pointerToStartMs(100 + 1201, gridRect, bounds, DAY)).toBeNull();
   });
 });

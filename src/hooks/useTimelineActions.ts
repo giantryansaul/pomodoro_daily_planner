@@ -42,6 +42,8 @@ export type UseTimelineActionsResult = {
   clearTimelineEdit: () => void;
   submitCalendarSlotEvent: (draft: { title: string; startHhmm: string; endHhmm: string } | null) => Promise<void>;
   submitCalendarSlotTask: (draft: { title: string; startHhmm: string; estimatedPomodoros: number } | null) => Promise<void>;
+  /** Drop of a task dragged from the list: places its remaining pomodoros from `startIso`. */
+  placeDraggedTask: (taskId: string, startIso: string) => Promise<void>;
 };
 
 export function useTimelineActions({
@@ -379,6 +381,12 @@ export function useTimelineActions({
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
   }, [dayEndTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
+  const placeDraggedTask = useCallback(async (taskId: string, startIso: string): Promise<void> => {
+    const { ok } = await dayStore.placeTask(PLANNER_DATE_ISO, taskId, startIso, dayEndTime);
+    if (!ok) return;
+    await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
+  }, [dayEndTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
+
   const dayCalendarEdit: DayCalendarEdit = useMemo(() => ({
     editingTimelineBlockId,
     timelineEditDraft,
@@ -438,6 +446,7 @@ export function useTimelineActions({
     clearTimelineEdit,
     submitCalendarSlotEvent,
     submitCalendarSlotTask,
+    placeDraggedTask,
   };
 }
 

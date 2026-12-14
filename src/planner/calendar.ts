@@ -1,6 +1,7 @@
 import type { ScheduleBlock as Block } from "../types";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
 import { blockEndMs, blockStartMs, blocksAreAdjacent, rangesOverlap } from "./blocks";
+import { roundToFiveMinutes } from "./placement";
 import { minutesFromDayStart } from "./time";
 
 export type { CalendarBoundsRect, CalendarItem } from "./types";
@@ -124,6 +125,26 @@ export function conflictingItemIds(conflicts: TimelineConflict[]): Set<string> {
 export function minutesOfDayFromGridY(yWithinGrid: number, gridHeight: number, bounds: CalendarBoundsRect): number {
   const frac = gridHeight <= 0 ? 0 : Math.max(0, Math.min(1, yWithinGrid / gridHeight));
   return bounds.startHour * 60 + frac * bounds.totalMinutes;
+}
+
+/**
+ * Local time under the pointer on the calendar grid, on a 5-minute mark.
+ * `null` when the pointer is above or below the grid.
+ */
+export function pointerToStartMs(
+  clientY: number,
+  gridRect: { top: number; height: number },
+  bounds: CalendarBoundsRect,
+  dateIso: string,
+): number | null {
+  const yWithinGrid = clientY - gridRect.top;
+  if (gridRect.height <= 0 || yWithinGrid < 0 || yWithinGrid > gridRect.height) return null;
+  const minutesOfDay = minutesOfDayFromGridY(yWithinGrid, gridRect.height, bounds);
+  const wholeMinutes = Math.floor(minutesOfDay);
+  // setMinutes walks local wall-clock time, so a DST change earlier in the day is accounted for.
+  const local = new Date(`${dateIso}T00:00:00`);
+  local.setMinutes(wholeMinutes);
+  return roundToFiveMinutes(local.getTime() + (minutesOfDay - wholeMinutes) * 60_000);
 }
 
 export function minuteDeltaFromDragDy(deltaY: number, gridHeight: number, bounds: CalendarBoundsRect): number {

@@ -59,14 +59,21 @@ export type TimerColumnTaskActions = {
   onDemoteRecurringCalendarRow: (id: string) => void;
 };
 
+/** Dragging a task row's handle onto the calendar. */
+export type TimerColumnTaskDrag = {
+  draggingTaskId: string | null;
+  onBeginTaskDrag: (event: React.PointerEvent, task: { taskId: string; title: string; remaining: number }) => void;
+};
+
 export type TimerColumnProps = {
   timer: TimerColumnTimerState;
   timerActions: TimerColumnTimerActions;
   lists: TimerColumnLists;
   taskActions: TimerColumnTaskActions;
+  taskDrag: TimerColumnTaskDrag;
 };
 
-export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerColumnProps) {
+export function TimerColumn({ timer, timerActions, lists, taskActions, taskDrag }: TimerColumnProps) {
   const { session, variant, label, remainingSeconds, progressPercent, almostDone } = timer;
   const { onStartTimer, onTogglePause, onResetPomodoroTimer, onGoToNextBreak, onSkipToNextFocus } = timerActions;
   const { dateIso, tasks, recurringTaskRows, recurringCalendarRows, events, timeline } = lists;
@@ -157,12 +164,24 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                 const placement = taskPlacementStatus(task, focusCounts.get(task.serverId as string) ?? 0);
                 const markerLabel = placementLabel(placement);
                 const canDrag = placement.state === "not_placed" || placement.state === "partial";
+                const isDragging = taskDrag.draggingTaskId === task.serverId;
                 return (
-                  <li key={task.serverId} className={`timeline-task-list-row is-${placement.state.replace("_", "-")}`}>
+                  <li
+                    key={task.serverId}
+                    className={`timeline-task-list-row is-${placement.state.replace("_", "-")}${isDragging ? " is-dragging" : ""}`}
+                  >
                     <div className="timeline-task-list-main">
                       <div className="task-title-line">
                         {canDrag && (
-                          <span className="task-drag-handle" aria-label="Drag to calendar">
+                          <span
+                            className="task-drag-handle"
+                            aria-label="Drag to calendar"
+                            onPointerDown={(event) => taskDrag.onBeginTaskDrag(event, {
+                              taskId: task.serverId as string,
+                              title: task.title,
+                              remaining: placement.total - placement.placed,
+                            })}
+                          >
                             <GripVertical size={14} aria-hidden="true" />
                           </span>
                         )}

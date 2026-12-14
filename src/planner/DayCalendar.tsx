@@ -1,18 +1,19 @@
 import { Apple, CalendarArrowDown, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { Dispatch, SetStateAction } from "react";
-import { useRef } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ScheduleBlock as Block } from "../types";
 import type { TimerSession } from "../types";
 import {
   calendarItemStyleResolved,
+  calendarSpanStyle,
   previewTimeRange,
 } from "./calendarItemLayout";
 import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
 import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
 import { blockClass, isNonPomodoroTimelineBlock } from "./blocks";
-import { clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
+import { FOCUS_MINUTES } from "./placement";
+import { addMinutesIso, clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
 import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
 import { useCalendarMoveDrag } from "./dayCalendar/useCalendarMoveDrag";
 import { useEmptySlotPopover } from "./dayCalendar/useEmptySlotPopover";
@@ -55,14 +56,22 @@ export type DayCalendarActions = {
   onOpenSlotAddTask: (draft: { startHhmm: string; title: string; estimatedPomodoros: number }) => void;
 };
 
+/** A see-through preview of a pomodoro that a drag would place; `endIso` is the end of its break. */
+export type GhostPomodoro = { startIso: string; endIso: string; label: string };
+
 export type DayCalendarProps = {
+  /** The grid element; owned by App so a drag from the task list can measure it too. */
+  calendarGridRef: RefObject<HTMLDivElement | null>;
   timer: TimerSession | null;
   view: DayCalendarView;
   edit: DayCalendarEdit;
   actions: DayCalendarActions;
+  ghostPomodoros: GhostPomodoro[];
+  /** Shown while some of the dragged task's pomodoros would not fit before the day ends. */
+  ghostNote: string | null;
 };
 
-export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
+export function DayCalendar({ calendarGridRef, timer, view, edit, actions, ghostPomodoros, ghostNote }: DayCalendarProps) {
   const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
   const {
     editingTimelineBlockId,
@@ -85,8 +94,8 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
     onOpenSlotAddTask,
   } = actions;
 
-  const calendarGridRef = useRef<HTMLDivElement | null>(null);
   const interactionsDisabled = Boolean(editingTimelineBlockId);
+  const listDragPreviewShown = ghostPomodoros.length > 0 || ghostNote != null;
 
   const { calendarMoveDrag, beginCalendarBlockMove } = useCalendarMoveDrag({
     calendarGridRef,
@@ -112,7 +121,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
     calendarGridRef,
     calendarBounds,
     calendarItems,
-    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null,
+    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null || listDragPreviewShown,
   });
 
   return (
@@ -385,6 +394,27 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             </div>
           );
         })}
+        {ghostPomodoros.map((ghost) => (
+          <div
+            key={ghost.startIso}
+            className="calendar-block calendar-block-focus calendar-block-session calendar-block-ghost"
+            style={calendarSpanStyle(ghost.startIso, ghost.endIso, calendarBounds)}
+            aria-hidden="true"
+          >
+            <div className="calendar-title-row">
+              <strong className="calendar-block-time-range">
+                <Apple className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
+                <span>{formatTime(ghost.startIso)} - {formatTime(addMinutesIso(ghost.startIso, FOCUS_MINUTES))}</span>
+              </strong>
+              <span>{ghost.label}</span>
+            </div>
+          </div>
+        ))}
+        {ghostNote && (
+          <p className="calendar-ghost-note" role="status">
+            {ghostNote}
+          </p>
+        )}
       </div>
     </div>
   );

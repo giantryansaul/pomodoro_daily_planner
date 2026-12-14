@@ -1,17 +1,20 @@
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
 import { ConflictBanner } from "./planner/ConflictBanner";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import { PLANNER_DATE_ISO } from "./planner/constants";
-import { DayCalendar } from "./planner/DayCalendar";
+import { DayCalendar, type GhostPomodoro } from "./planner/DayCalendar";
+import { useListTaskDrag } from "./planner/dayCalendar/useListTaskDrag";
 import {
   sortByStartTime,
 } from "./planner/blocks";
 import { TimerColumn } from "./planner/TimerColumn";
 import type { TimerCardVariant } from "./planner/types";
 import {
+  formatTime,
+  isoAtDateHhmm,
   minutesFromDayStart,
   parseHhmmToMinutes,
 } from "./planner/time";
@@ -37,6 +40,7 @@ function App() {
     estimatedPomodoros: number;
   } | null>(null);
 
+  const calendarGridRef = useRef<HTMLDivElement | null>(null);
   const planner = usePlannerDayState(setTimer);
   const orderedTimeline = useMemo(() => sortByStartTime(planner.timeline), [planner.timeline]);
   const timerControls = useTimerControls({ orderedTimeline, timer, setTimer });
@@ -89,6 +93,26 @@ function App() {
     [planner.events],
   );
 
+  const dayEndIso = isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayEndTime);
+  const { listDrag, beginListTaskDrag } = useListTaskDrag({
+    calendarGridRef,
+    calendarBounds,
+    timeline: planner.timeline,
+    dateIso: PLANNER_DATE_ISO,
+    dayEndIso,
+    onDrop: timelineActions.placeDraggedTask,
+  });
+  const ghostPomodoros = useMemo((): GhostPomodoro[] => {
+    if (!listDrag?.preview) return [];
+    return listDrag.preview.placed.map((pomodoro) => ({
+      startIso: new Date(pomodoro.focusStartMs).toISOString(),
+      endIso: new Date(pomodoro.breakEndMs).toISOString(),
+      label: listDrag.title,
+    }));
+  }, [listDrag]);
+  const unplacedCount = listDrag?.preview?.unplacedCount ?? 0;
+  const ghostNote = unplacedCount > 0 ? `${unplacedCount} won't fit before ${formatTime(dayEndIso)}` : null;
+
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
     return () => window.clearInterval(id);
@@ -123,6 +147,7 @@ function App() {
           <div className="timeline panel">
             <ConflictBanner conflicts={timelineConflicts} />
             <DayCalendar
+              calendarGridRef={calendarGridRef}
               timer={timer}
               view={{
                 calendarBounds,
@@ -138,6 +163,8 @@ function App() {
                 onOpenSlotAddTask: (draft) => setSlotAddTaskOpen(draft),
               }}
               edit={timelineActions.dayCalendarEdit}
+              ghostPomodoros={ghostPomodoros}
+              ghostNote={ghostNote}
             />
 
           </div>
@@ -205,6 +232,7 @@ function App() {
               timeline: planner.timeline,
             }}
             taskActions={timelineActions.timerColumnTaskActions}
+            taskDrag={{ draggingTaskId: listDrag?.taskId ?? null, onBeginTaskDrag: beginListTaskDrag }}
           />
 
         </section>

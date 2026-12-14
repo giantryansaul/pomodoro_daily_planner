@@ -20,20 +20,25 @@ export type CalendarResizeState = {
   previewEndIso: string;
 } | null;
 
-export function calendarItemStyle(item: CalendarItem, calendarBounds: CalendarBoundsRect): CSSProperties {
+/** Top and height on the grid for the span `startIso`–`endIso`; the maths every calendar block uses. */
+export function calendarSpanStyle(startIso: string, endIso: string, calendarBounds: CalendarBoundsRect): CSSProperties {
   const gridHeightPx = (calendarBounds.totalMinutes / 60) * HOUR_HEIGHT_PX;
-  const itemEndIso = item.breakBlock?.endTimeIso ?? item.block.endTimeIso;
-  const startMinute = minutesFromDayStart(item.block.startTimeIso) - calendarBounds.startHour * 60;
-  const durationMinutes = Math.max(5, (new Date(itemEndIso).getTime() - new Date(item.block.startTimeIso).getTime()) / 60_000);
+  const startMinute = minutesFromDayStart(startIso) - calendarBounds.startHour * 60;
+  const durationMinutes = Math.max(5, (new Date(endIso).getTime() - new Date(startIso).getTime()) / 60_000);
   const y0 = (startMinute / calendarBounds.totalMinutes) * gridHeightPx;
   const y1 = ((startMinute + durationMinutes) / calendarBounds.totalMinutes) * gridHeightPx;
   const gap = CALENDAR_VERTICAL_GAP_PX;
   const topPx = y0 + gap / 2;
   const heightPx = Math.max(y1 - y0 - gap, 10);
-  const baseStyle: CSSProperties = {
+  return {
     top: `${(topPx / gridHeightPx) * 100}%`,
     height: `${(heightPx / gridHeightPx) * 100}%`,
   };
+}
+
+export function calendarItemStyle(item: CalendarItem, calendarBounds: CalendarBoundsRect): CSSProperties {
+  const itemEndIso = item.breakBlock?.endTimeIso ?? item.block.endTimeIso;
+  const baseStyle = calendarSpanStyle(item.block.startTimeIso, itemEndIso, calendarBounds);
   if (item.laneCount === 1) return baseStyle;
 
   const gapPercent = 1;
