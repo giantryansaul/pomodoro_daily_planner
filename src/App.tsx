@@ -19,6 +19,9 @@ import type { TimerSession } from "./types";
 import { usePlannerDayState } from "./hooks/usePlannerDayState";
 import { useTimerControls } from "./hooks/useTimerControls";
 import { useTimelineActions } from "./hooks/useTimelineActions";
+import { useCalendarImport } from "./hooks/useCalendarImport";
+import { ImportCalendarDialog } from "./calendarImport/ImportCalendarDialog";
+import { formatImportStatus } from "./calendarImport/importFlow";
 import { OptionsMenu } from "./OptionsMenu";
 import { useTheme } from "./theme";
 
@@ -53,6 +56,17 @@ function App() {
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
   });
 
+  const calendarImport = useCalendarImport({
+    dayStartTime: planner.dayStartTime,
+    dayEndTime: planner.dayEndTime,
+    events: planner.events,
+    setTimer,
+    refreshEventsFromStore: planner.refreshEventsFromStore,
+    refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
+    setUnscheduledCount: planner.setUnscheduledCount,
+    clearTimelineEdit: timelineActions.clearTimelineEdit,
+  });
+
   const pomodoroTimerVariant = timerControls.timerUi.variant as TimerCardVariant;
   const pomodoroTimerLabel = timerControls.timerUi.label;
 
@@ -75,6 +89,10 @@ function App() {
   const calendarItems = useMemo(() => buildCalendarItems(orderedTimeline), [orderedTimeline]);
   const timelineConflicts = useMemo(() => findTimelineConflicts(calendarItems), [calendarItems]);
   const conflictItemIds = useMemo(() => conflictingItemIds(timelineConflicts), [timelineConflicts]);
+  const importedEventIds = useMemo(
+    () => new Set(planner.events.filter((e) => e.imported && e.serverId).map((e) => e.serverId as string)),
+    [planner.events],
+  );
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -121,6 +139,7 @@ function App() {
                 calendarItems,
                 calendarNowLineStyle,
                 conflictItemIds,
+                importedEventIds,
               }}
               actions={{
                 ...timelineActions.dayCalendarActions,
@@ -158,6 +177,15 @@ function App() {
                 await timelineActions.submitCalendarSlotTask(slotAddTaskOpen);
                 setSlotAddTaskOpen(null);
               })()}
+            />
+          )}
+
+          {calendarImport.dialog && (
+            <ImportCalendarDialog
+              dialog={calendarImport.dialog}
+              onChange={calendarImport.updateDialog}
+              onCancel={calendarImport.cancelImport}
+              onConfirm={() => void calendarImport.confirmImport()}
             />
           )}
 
@@ -199,6 +227,15 @@ function App() {
         onThemeChange={setTheme}
         onResetDay={() => void planner.resetDay(setTimer, timelineActions.clearTimelineEdit)}
         onClearDay={() => void planner.clearDay(setTimer, timelineActions.clearTimelineEdit)}
+        importStatus={
+          calendarImport.status.lastImportedAt
+            ? formatImportStatus(calendarImport.status.lastImportedAt, calendarImport.status.todayCount)
+            : null
+        }
+        onImportFile={(file) => void calendarImport.chooseFile(file)}
+        onRemoveImported={() => void calendarImport.removeImported()}
+        importNotice={calendarImport.notice}
+        onDismissImportNotice={calendarImport.clearNotice}
       />
     </main>
   );

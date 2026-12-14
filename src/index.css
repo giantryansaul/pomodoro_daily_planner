@@ -863,6 +863,10 @@ ol {
   box-shadow: var(--shadow-block);
 }
 
+.calendar-block-event.calendar-block-imported {
+  border-left: 3px dashed var(--timeline-calendar-border);
+}
+
 .calendar-block-recurring {
   background: var(--timeline-calendar-bg);
   border-color: var(--timeline-calendar-border);
@@ -1407,6 +1411,109 @@ ol {
 .options-menu-actions button {
   padding: 0.45rem 0.5rem;
   font-size: 0.85rem;
+}
+
+.options-menu-import {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.options-menu-import > button {
+  padding: 0.45rem 0.5rem;
+  font-size: 0.85rem;
+}
+
+.options-menu-import-status {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.options-menu .options-menu-link {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 0.8rem;
+  color: var(--danger-ink);
+  background: none;
+  border: none;
+  text-decoration: underline;
+}
+
+.options-menu .options-menu-link:hover:not(:disabled) {
+  background: none;
+}
+
+.options-menu-notice {
+  width: min(17.5rem, calc(100vw - 2.5rem));
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--danger-ink);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgb(var(--shadow-rgb) / 14%);
+}
+
+.options-menu-notice.is-info {
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+
+.options-menu-notice span {
+  flex: 1;
+}
+
+.options-menu-notice .options-menu-notice-dismiss {
+  padding: 0.15rem;
+  color: inherit;
+  background: transparent;
+  border: none;
+}
+
+/* Calendar import dialog (shares the calendar-slot modal frame) */
+
+.import-calendar-list {
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.import-calendar-list legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.import-calendar-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.import-calendar-check input {
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.import-calendar-hint {
+  font-weight: 500;
+  color: var(--muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

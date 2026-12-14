@@ -19,6 +19,10 @@ export interface FixedEvent {
   title: string;
   startTimeIso: string;
   endTimeIso: string;
+  /** Absent means the event was added by hand. */
+  source?: "import";
+  calendarKey?: string;
+  externalId?: string;
 }
 
 /** Task windows become pomodoro focus/break sessions; calendar events are one block per day (e.g. Lunch). */
