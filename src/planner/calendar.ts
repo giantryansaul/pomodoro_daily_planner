@@ -43,27 +43,39 @@ function assignLanes(items: CalendarItem[]): CalendarItem[] {
   return items.map((item) => ({ ...item, ...(laneById.get(item.id) ?? { laneIndex: 0, laneCount: 1 }) }));
 }
 
+function hasNoSource(block: Block): boolean {
+  return !block.sourceTaskId && !block.sourceDailyRecurringId;
+}
+
+function hasSameSource(a: Block, b: Block): boolean {
+  return a.sourceTaskId === b.sourceTaskId && a.sourceDailyRecurringId === b.sourceDailyRecurringId;
+}
+
+/**
+ * The break drawn with a focus block: the unclaimed break of the same source (task or recurring item) that
+ * starts at the focus block's end, wherever it sorts. A legacy break with no source is the fallback.
+ */
+function breakForFocus(focus: Block, breaks: Block[], claimed: Set<string>): Block | undefined {
+  const adjacent = breaks.filter((candidate) => !claimed.has(candidate.id) && blocksAreAdjacent(focus, candidate));
+  return adjacent.find((candidate) => hasSameSource(focus, candidate)) ?? adjacent.find(hasNoSource);
+}
+
 export function buildCalendarItems(blocks: Block[]): CalendarItem[] {
-  const consumedBreakIds = new Set<string>();
+  const breaks = blocks.filter((block) => block.blockType === "break");
+  const claimedBreakIds = new Set<string>();
   const calendarItems: CalendarItem[] = [];
 
-  blocks.forEach((block, index) => {
-    if (consumedBreakIds.has(block.id)) return;
+  for (const block of blocks) {
     if (block.blockType === "focus") {
-      const nextBlock = blocks[index + 1];
-      const breakBlock =
-        nextBlock?.blockType === "break" && blocksAreAdjacent(block, nextBlock) ? nextBlock : undefined;
-      if (breakBlock) {
-        consumedBreakIds.add(breakBlock.id);
-      }
+      const breakBlock = breakForFocus(block, breaks, claimedBreakIds);
+      if (breakBlock) claimedBreakIds.add(breakBlock.id);
       calendarItems.push({ id: block.id, block, breakBlock, kind: "focus-session", laneIndex: 0, laneCount: 1 });
-      return;
+      continue;
     }
     if (block.blockType === "fixed_event" || block.blockType === "recurring_event") {
       calendarItems.push({ id: block.id, block, kind: "fixed_event", laneIndex: 0, laneCount: 1 });
-      return;
     }
-  });
+  }
 
   return assignLanes(calendarItems);
 }

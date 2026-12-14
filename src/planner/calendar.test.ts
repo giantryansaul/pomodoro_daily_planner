@@ -127,3 +127,45 @@ describe("slotOffersAddTask", () => {
     expect(slotOffersAddTask(19 * 60 + 30, "19:00")).toBe(false);
   });
 });
+
+describe("buildCalendarItems focus and break pairing", () => {
+  const withSource = (b: ScheduleBlock, sourceTaskId: string): ScheduleBlock => ({ ...b, sourceTaskId });
+
+  it("pairs each focus block with its own task's break when two pomodoros start together", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      withSource(block("b", "focus", "09:00", "09:25"), "task-b"),
+      withSource(block("a-break", "break", "09:25", "09:30"), "task-a"),
+      withSource(block("b-break", "break", "09:25", "09:30"), "task-b"),
+    ];
+    const items = buildCalendarItems(blocks);
+    expect(items.map((item) => [item.id, item.breakBlock?.id])).toEqual([
+      ["a", "a-break"],
+      ["b", "b-break"],
+    ]);
+  });
+
+  it("finds the break when an event starting at the focus end sorts ahead of it, so the clash shows", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      block("meet", "fixed_event", "09:25", "10:00"),
+      withSource(block("a-break", "break", "09:25", "09:30"), "task-a"),
+    ];
+    const items = buildCalendarItems(blocks);
+    expect(items.find((item) => item.id === "a")?.breakBlock?.id).toBe("a-break");
+    expect(countTimelineConflicts(items)).toBe(1);
+  });
+
+  it("still adopts an adjacent break with no source", () => {
+    const items = buildCalendarItems(session("a", "09:00", "09:25", "09:30"));
+    expect(items[0].breakBlock?.id).toBe("a-break");
+  });
+
+  it("does not take another task's break", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      withSource(block("b-break", "break", "09:25", "09:30"), "task-b"),
+    ];
+    expect(buildCalendarItems(blocks)[0].breakBlock).toBeUndefined();
+  });
+});
