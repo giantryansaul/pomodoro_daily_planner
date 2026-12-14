@@ -163,6 +163,7 @@ function App() {
                 onOpenSlotAddTask: (draft) => setSlotAddTaskOpen(draft),
               }}
               edit={timelineActions.dayCalendarEdit}
+              listDragActive={listDrag != null}
               ghostPomodoros={ghostPomodoros}
               ghostNote={ghostNote}
             />

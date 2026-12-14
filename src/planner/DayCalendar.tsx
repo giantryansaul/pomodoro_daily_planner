@@ -66,12 +66,23 @@ export type DayCalendarProps = {
   view: DayCalendarView;
   edit: DayCalendarEdit;
   actions: DayCalendarActions;
+  /** True for the whole of a drag from the task list, even while the pointer is off the grid. */
+  listDragActive: boolean;
   ghostPomodoros: GhostPomodoro[];
   /** Shown while some of the dragged task's pomodoros would not fit before the day ends. */
   ghostNote: string | null;
 };
 
-export function DayCalendar({ calendarGridRef, timer, view, edit, actions, ghostPomodoros, ghostNote }: DayCalendarProps) {
+export function DayCalendar({
+  calendarGridRef,
+  timer,
+  view,
+  edit,
+  actions,
+  listDragActive,
+  ghostPomodoros,
+  ghostNote,
+}: DayCalendarProps) {
   const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
   const {
     editingTimelineBlockId,
@@ -95,7 +106,6 @@ export function DayCalendar({ calendarGridRef, timer, view, edit, actions, ghost
   } = actions;
 
   const interactionsDisabled = Boolean(editingTimelineBlockId);
-  const listDragPreviewShown = ghostPomodoros.length > 0 || ghostNote != null;
 
   const { calendarMoveDrag, beginCalendarBlockMove } = useCalendarMoveDrag({
     calendarGridRef,
@@ -121,7 +131,7 @@ export function DayCalendar({ calendarGridRef, timer, view, edit, actions, ghost
     calendarGridRef,
     calendarBounds,
     calendarItems,
-    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null || listDragPreviewShown,
+    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null || listDragActive,
   });
 
   return (

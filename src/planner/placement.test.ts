@@ -88,6 +88,16 @@ describe('placePomodoros', () => {
     expect(run('10:02')).toBe(at('10:00'));
     expect(run('10:03')).toBe(at('10:05'));
   });
+
+  it('spills past an event that ends off a 5-minute mark onto the next mark', () => {
+    const { placed } = placePomodoros({
+      startMs: at('09:30'),
+      count: 2,
+      busy: [{ startMs: at('09:40'), endMs: at('10:08') }],
+      dayEndMs: at('22:00'),
+    });
+    expect(placed.map((p) => p.focusStartMs)).toEqual([at('10:10'), at('10:40')]);
+  });
 });
 
 describe('five-minute rounding', () => {

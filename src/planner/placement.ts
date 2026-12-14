@@ -19,7 +19,11 @@ export function ceilToFiveMinutes(ms: number): number {
   return Math.ceil(ms / FIVE_MINUTES_MS) * FIVE_MINUTES_MS;
 }
 
-/** Moves `cursor` forward past any busy range overlapping `[cursor, cursor + 30 min)`. */
+/**
+ * Moves `cursor` forward past any busy range overlapping `[cursor, cursor + 30 min)`.
+ * It lands on the first 5-minute mark at or after the range's end, so spills stay on the grid
+ * even past an event that ends off a mark (imported or typed-in times).
+ */
 function skipBusy(cursor: number, busy: BusyRange[]): number {
   let next = cursor;
   let moved = true;
@@ -27,7 +31,7 @@ function skipBusy(cursor: number, busy: BusyRange[]): number {
     moved = false;
     for (const range of busy) {
       if (range.startMs < next + SESSION_MS && range.endMs > next) {
-        next = range.endMs;
+        next = ceilToFiveMinutes(range.endMs);
         moved = true;
       }
     }

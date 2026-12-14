@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScheduleBlock } from "../../types";
 import { pointerToStartMs } from "../calendar";
-import { busyRangesFromTimeline, placePomodoros, type PlacedPomodoro } from "../placement";
+import { busyRangesFromTimeline } from "../placement";
 import type { CalendarBoundsRect } from "../types";
+import { listTaskDropPreview, listTaskDropStartIso, type ListDragPreview } from "./listTaskDrop";
 
-export type ListDragPreview = { placed: PlacedPomodoro[]; unplacedCount: number };
+export type { ListDragPreview } from "./listTaskDrop";
 
 export type ListDragState = {
   taskId: string;
@@ -35,7 +36,7 @@ const DRAGGING_DOCUMENT_CLASS = "is-list-task-dragging";
 /**
  * Drags a task from the list onto the calendar. While the pointer is over the grid, `preview` shows
  * where each remaining pomodoro would land (same spill rule as `dayStore.placeTask`); releasing there
- * calls `onDrop` with the first pomodoro's start. Releasing elsewhere, or pressing Escape, cancels.
+ * calls `onDrop` with the snapped pointer start, so the store repeats the preview's computation. Releasing elsewhere, or pressing Escape, cancels.
  */
 export function useListTaskDrag({
   calendarGridRef,
@@ -53,11 +54,9 @@ export function useListTaskDrag({
   function previewAt(clientX: number, clientY: number, remaining: number): ListDragPreview | null {
     const rect = calendarGridRef.current?.getBoundingClientRect();
     if (!rect || clientX < rect.left || clientX > rect.right) return null;
-    const startMs = pointerToStartMs(clientY, rect, calendarBounds, dateIso);
-    if (startMs == null) return null;
-    return placePomodoros({
-      startMs,
-      count: remaining,
+    return listTaskDropPreview({
+      startMs: pointerToStartMs(clientY, rect, calendarBounds, dateIso),
+      remaining,
       busy: busyRangesFromTimeline(timeline),
       dayEndMs: new Date(dayEndIso).getTime(),
     });
@@ -93,9 +92,9 @@ export function useListTaskDrag({
 
     function onUp(ev: PointerEvent): void {
       if (ev.pointerId !== pointerId) return;
-      const first = previewAt(ev.clientX, ev.clientY, task.remaining)?.placed[0];
+      const startIso = listTaskDropStartIso(previewAt(ev.clientX, ev.clientY, task.remaining));
       cancel();
-      if (first) void onDrop(task.taskId, new Date(first.focusStartMs).toISOString());
+      if (startIso) void onDrop(task.taskId, startIso);
     }
 
     function onCancel(ev: PointerEvent): void {
