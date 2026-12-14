@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test --project=app",
-    "test:e2e:ui": "playwright test --project=app --ui"
+    "test:e2e:ui": "playwright test --project=app --ui",
+    "screenshot": "playwright test --project=screenshot"
   },
   "keywords": [
     "productivity",
