@@ -15,11 +15,11 @@ import {
 } from "../planner/constants";
 import { clampRecurringPomosForUi, normalizeRecurring, recurringTaskEndFromStart } from "../planner/recurring";
 import type { CalendarItem, RecurringItemTimed, TimelineEditDraft } from "../planner/types";
-import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, minutesFromDayStart, timeInputFromIso } from "../planner/time";
+import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, timeInputFromIso } from "../planner/time";
 import type { DayCalendarActions, DayCalendarEdit } from "../planner/DayCalendar";
 import type { TimerColumnTaskActions } from "../planner/TimerColumn";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
-import { snapMinutesToNearestSlot } from "../planner/calendar";
+import { movedStartIso } from "../planner/calendarItemLayout";
 
 export type UseTimelineActionsArgs = {
   orderedTimeline: Block[];
@@ -166,9 +166,7 @@ export function useTimelineActions({
   const commitCalendarMove = useCallback(async (item: CalendarItem, deltaMinutes: number): Promise<void> => {
     if (deltaMinutes === 0) return;
     const block = item.block;
-    const startMin = minutesFromDayStart(block.startTimeIso) + deltaMinutes;
-    const startHhmm = snapMinutesToNearestSlot(startMin);
-    const startTimeIso = isoAtPlannerDayTime(startHhmm);
+    const startTimeIso = movedStartIso(block.startTimeIso, deltaMinutes);
 
     if (item.kind === "focus-session") {
       const actualBreakEnd = item.breakBlock ? addMinutesIso(addMinutesIso(startTimeIso, 25), 5) : addMinutesIso(startTimeIso, 25);

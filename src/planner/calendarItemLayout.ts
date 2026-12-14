@@ -1,7 +1,9 @@
 import type { CSSProperties } from "react";
 import { CALENDAR_VERTICAL_GAP_PX, HOUR_HEIGHT_PX } from "./constants";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
-import { clampEventEndTime, eventEndTimeOptions, isoAtPlannerDayTime, minutesFromDayStart, timeInputFromIso } from "./time";
+import { MIN_EVENT_DURATION_MIN } from "./constants";
+import { roundToFiveMinutes } from "./placement";
+import { eventEndTimeOptions, isoAtPlannerDayTime, minutesFromDayStart, timeInputFromIso } from "./time";
 
 export type CalendarMoveDragState = {
   pointerId: number;
@@ -75,26 +77,41 @@ export function calendarItemStyleResolved(
   }
   if (calendarMoveDrag?.itemId === item.id && calendarMoveDrag.previewDeltaMinutes !== 0) {
     const gridHeightPx = (calendarBounds.totalMinutes / 60) * HOUR_HEIGHT_PX;
-    const ty = (calendarMoveDrag.previewDeltaMinutes / calendarBounds.totalMinutes) * gridHeightPx;
+    const landedDeltaMin =
+      (new Date(movedStartIso(item.block.startTimeIso, calendarMoveDrag.previewDeltaMinutes)).getTime()
+        - new Date(item.block.startTimeIso).getTime()) / 60_000;
+    const ty = (landedDeltaMin / calendarBounds.totalMinutes) * gridHeightPx;
     return { ...base, transform: `translateY(${ty}px)`, zIndex: 15, cursor: "grabbing" };
   }
   return base;
 }
 
+export function movedStartIso(blockStartIso: string, deltaMinutes: number): string {
+  return new Date(roundToFiveMinutes(new Date(blockStartIso).getTime() + deltaMinutes * 60_000)).toISOString();
+}
+
 export function clampResizeEndIso(startIso: string, candidateEndIso: string): string {
-  const startH = timeInputFromIso(startIso);
-  const opts = eventEndTimeOptions(startH);
-  if (opts.length === 0) return candidateEndIso;
-  const candMs = new Date(candidateEndIso).getTime();
-  let best = opts[0]!;
-  let bestDiff = Infinity;
-  for (const o of opts) {
-    const om = new Date(isoAtPlannerDayTime(o)).getTime();
-    const d = Math.abs(om - candMs);
-    if (d < bestDiff) {
-      bestDiff = d;
-      best = o;
-    }
+  const startMs = new Date(startIso).getTime();
+  const rounded = roundToFiveMinutes(new Date(candidateEndIso).getTime());
+  const opts = eventEndTimeOptions(timeInputFromIso(startIso));
+  const minMs = startMs + MIN_EVENT_DURATION_MIN * 60_000;
+  const maxMs = opts.length > 0 ? new Date(isoAtPlannerDayTime(opts[opts.length - 1]!)).getTime() : Infinity;
+  return new Date(Math.min(Math.max(rounded, minMs), Math.max(maxMs, minMs))).toISOString();
+}
+
+export function previewTimeRange(
+  item: CalendarItem,
+  move: CalendarMoveDragState,
+  resize: CalendarResizeState,
+): { startIso: string; endIso: string } {
+  const { startTimeIso, endTimeIso } = item.block;
+  if (resize && resize.blockId === item.block.id) {
+    return { startIso: startTimeIso, endIso: resize.previewEndIso };
   }
-  return isoAtPlannerDayTime(clampEventEndTime(startH, best));
+  if (move && move.itemId === item.id) {
+    const startIso = movedStartIso(startTimeIso, move.previewDeltaMinutes);
+    const durMs = new Date(endTimeIso).getTime() - new Date(startTimeIso).getTime();
+    return { startIso, endIso: new Date(new Date(startIso).getTime() + durMs).toISOString() };
+  }
+  return { startIso: startTimeIso, endIso: endTimeIso };
 }

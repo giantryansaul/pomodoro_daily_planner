@@ -1,8 +1,7 @@
 import type { ScheduleBlock as Block } from "../types";
-import { TIME_OPTIONS } from "./constants";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
 import { blockEndMs, blockStartMs, blocksAreAdjacent, rangesOverlap } from "./blocks";
-import { minutesFromDayStart, parseHhmmToMinutes } from "./time";
+import { minutesFromDayStart } from "./time";
 
 export type { CalendarBoundsRect, CalendarItem } from "./types";
 
@@ -120,21 +119,6 @@ export function conflictingItemIds(conflicts: TimelineConflict[]): Set<string> {
     if (other) ids.add(other.id);
   }
   return ids;
-}
-
-export function snapMinutesToNearestSlot(minutesFromMidnight: number): string {
-  const wrapped = ((minutesFromMidnight % 1440) + 1440) % 1440;
-  let best = TIME_OPTIONS[0]!;
-  let bestDiff = Infinity;
-  for (const t of TIME_OPTIONS) {
-    const m = parseHhmmToMinutes(t);
-    const d = Math.abs(m - wrapped);
-    if (d < bestDiff) {
-      bestDiff = d;
-      best = t;
-    }
-  }
-  return best;
 }
 
 export function minutesOfDayFromGridY(yWithinGrid: number, gridHeight: number, bounds: CalendarBoundsRect): number {

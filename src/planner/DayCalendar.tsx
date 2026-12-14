@@ -6,6 +6,7 @@ import type { ScheduleBlock as Block } from "../types";
 import type { TimerSession } from "../types";
 import {
   calendarItemStyleResolved,
+  previewTimeRange,
 } from "./calendarItemLayout";
 import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
@@ -192,6 +193,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             block.blockType === "fixed_event"
             && Boolean(block.sourceEventId)
             && importedEventIds.has(block.sourceEventId as string);
+          const previewRange = previewTimeRange(item, calendarMoveDrag, calendarResize);
           const canMove = !isImported && editingTimelineBlockId !== block.id;
           const showResize =
             (block.blockType === "fixed_event" || block.blockType === "recurring_event")
@@ -229,7 +231,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                       {(block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
                         <CalendarDays className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
                       )}
-                      <span>{formatTime(block.startTimeIso)} - {formatTime(block.endTimeIso)}</span>
+                      <span>{formatTime(previewRange.startIso)} - {formatTime(previewRange.endIso)}</span>
                     </strong>
                     {editingTimelineBlockId !== block.id && <span>{block.label}</span>}
                   </div>
