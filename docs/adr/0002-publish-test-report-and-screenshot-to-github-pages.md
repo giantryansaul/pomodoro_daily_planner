@@ -23,5 +23,5 @@ The alternatives were to have CI commit the screenshot to `main`, or to keep rep
 - Old reports cannot be recovered from `gh-pages`. Each run also attaches its report as an artifact, kept for 14 days.
 - Two publishes can finish at once, so the publish script pushes only if the branch has not moved, and retries on top of the other publish if it has.
 - Pull requests from forks cannot publish (their token is read-only); they get the artifact only.
-- Links use `giantryansaul.github.io/pomodoro_daily_planner`. GitHub redirects that to wherever the site is actually served, which today is under the account's own Pages domain. Giving this site its own domain later needs no change here.
+- The site is served at `giantryansaul.github.io/pomodoro_daily_planner`. A custom domain set on the account's own Pages repository (`giantryansaul.github.io`) applies to every project site too: a stale one there sent every report link to a server that did not have the files, and had to be cleared (2026-12-14). Giving this site its own domain later means a `CNAME` file on `gh-pages`, which the publish script would have to write on every publish.
 - Branch-published Pages sites have a soft limit of 10 builds an hour. A very busy hour of pushes could delay a report; it would not fail a check, because `report` is not a required check.
