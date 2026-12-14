@@ -260,6 +260,65 @@ describe("dayStore syncTimeline", () => {
     expect(after.blocks.some((b) => b.id === "break-old" || b.id === "focus-old")).toBe(false);
   });
 
+  it("syncTimeline keeps completed pomodoros whose recurring item is gone, and drops planned ones", async () => {
+    withoutRecurringTemplates();
+    const dayPlanId = "day-legacy";
+    const block = (overrides: Partial<ScheduleBlock>): ScheduleBlock => ({
+      id: "block",
+      dayPlanId,
+      sourceTaskId: null,
+      sourceDailyRecurringId: "recurring-gone",
+      sourceEventId: null,
+      blockType: "focus",
+      label: "Old habit",
+      startTimeIso: isoAt("08:00"),
+      endTimeIso: isoAt("08:25"),
+      sequenceIndex: 0,
+      status: "completed",
+      ...overrides,
+    });
+    const legacy: DayBundle = {
+      id: dayPlanId,
+      dateIso: DAY,
+      tasks: [],
+      fixedEvents: [],
+      dailyRecurring: [],
+      timeline: [
+        block({ id: "done-focus" }),
+        block({ id: "done-break", blockType: "break", label: "Break", startTimeIso: isoAt("08:25"), endTimeIso: isoAt("08:30") }),
+        block({ id: "planned-focus", status: "planned", startTimeIso: isoAt("08:30"), endTimeIso: isoAt("08:55") }),
+        block({
+          id: "planned-break", blockType: "break", label: "Break", status: "planned", startTimeIso: isoAt("08:55"), endTimeIso: isoAt("09:00"),
+        }),
+      ],
+      timerSession: {
+        id: "timer-old", dayPlanId, activeBlockId: null, state: "idle", startedAt: null, pausedAt: null, elapsedSeconds: 0,
+      },
+      createdAt: isoAt("06:00"),
+      updatedAt: isoAt("06:00"),
+    };
+    storage.setItem(`pomDay.day.${DAY}`, JSON.stringify(legacy));
+
+    await dayStore.syncDay(DAY);
+
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.map((b) => b.id).sort()).toEqual(["done-break", "done-focus"]);
+  });
+
+  it("deleting a recurring template still takes its completed pomodoros off today's calendar", async () => {
+    withoutRecurringTemplates();
+    await dayStore.createRecurringTemplateForDay(DAY, { title: "Stretch", startTimeHhmm: "08:00", kind: "task", estimatedPomodoros: 2 });
+    const { recurring } = await dayStore.getRecurring(DAY);
+    const item = recurring.find((r) => r.titleSnapshot === "Stretch")!;
+    const [first] = await focusBlocksFor("Stretch");
+    await dayStore.markBlockCompleted(DAY, first.id);
+
+    await dayStore.deleteRecurringTemplate(DAY, item.recurringTemplateId);
+
+    const { blocks } = await dayStore.getTimeline(DAY);
+    expect(blocks.some((b) => b.sourceDailyRecurringId === item.id)).toBe(false);
+  });
+
   it("a recurring task is laid out at its time once, sliding past events", async () => {
     withoutRecurringTemplates();
     await dayStore.appendFixedEvent(DAY, { title: "event", startTimeIso: at("08:00"), endTimeIso: at("09:00") });

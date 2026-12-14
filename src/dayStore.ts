@@ -342,13 +342,17 @@ function adoptLegacyBreaks(timeline: ScheduleBlock[]): ScheduleBlock[] {
   });
 }
 
-/** Drops pomodoro blocks whose task or recurring item is gone, and planned breaks left without their focus block. */
+/**
+ * Drops planned pomodoro blocks whose task or recurring item is gone, and planned breaks left without their
+ * focus block. Completed work always stays: only an explicit delete (task, template, reset) takes it off.
+ */
 function dropOrphanPomodoroBlocks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
   const taskIds = new Set(bundle.tasks.map((task) => task.id));
   const recurringIds = new Set(bundle.dailyRecurring.map((item) => item.id));
   const sourced = timeline.filter(
     (block) =>
       !isPomodoroBlock(block)
+      || block.status === "completed"
       || ((!block.sourceTaskId || taskIds.has(block.sourceTaskId))
         && (!block.sourceDailyRecurringId || recurringIds.has(block.sourceDailyRecurringId))),
   );
@@ -671,6 +675,13 @@ function stripTimelineBlocksForTask(bundle: DayBundle, taskId: string): void {
   bundle.timeline = bundle.timeline.filter((b) => b.sourceTaskId !== taskId);
 }
 
+/** Removes every block of a daily recurring item (pomodoros and its calendar event), completed ones included. */
+function stripTimelineBlocksForRecurring(bundle: DayBundle, recurringId: string): void {
+  const ids = new Set(bundle.timeline.filter((b) => b.sourceDailyRecurringId === recurringId).map((b) => b.id));
+  clearTimerIfActiveBlockInSet(bundle, ids);
+  bundle.timeline = bundle.timeline.filter((b) => !ids.has(b.id));
+}
+
 /** Removes a recurring task's planned pomodoros and breaks so it is laid out again; completed ones stay. */
 function stripPlannedPomodorosForRecurring(bundle: DayBundle, recurringId: string): void {
   const ids = new Set(
@@ -840,6 +851,10 @@ export const dayStore = {
     if (nextTemplates.length === before.length) return;
     writeRecurringTemplates(nextTemplates);
     const bundle = loadOrCreateDayBundle(dateIso);
+    // An explicit delete: today's pomodoros of the item go too, completed ones included (the orphan sweep keeps those).
+    for (const item of bundle.dailyRecurring.filter((entry) => entry.recurringTemplateId === recurringTemplateId)) {
+      stripTimelineBlocksForRecurring(bundle, item.id);
+    }
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
     syncAndSave(bundle);
   },
