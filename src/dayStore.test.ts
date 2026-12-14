@@ -862,6 +862,29 @@ describe("dayStore completion, estimates and recurring edits move nothing", () =
     expect(await statusOf(taskId)).toBe("completed");
   });
 
+  it("raising the estimate of a finished task makes it pending again without moving blocks", async () => {
+    const taskId = await addAndPlace("Deep work", 2);
+    const focus = (await blocksOfTask(taskId)).filter((b) => b.blockType === "focus");
+    await dayStore.markBlockCompleted(DAY, focus[0]!.id);
+    await dayStore.markBlockCompleted(DAY, focus[1]!.id);
+    expect(await statusOf(taskId)).toBe("completed");
+    const before = JSON.stringify((await dayStore.getTimeline(DAY)).blocks);
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, 1);
+
+    expect(await statusOf(taskId)).toBe("pending");
+    expect(JSON.stringify((await dayStore.getTimeline(DAY)).blocks)).toBe(before);
+  });
+
+  it("raising the estimate keeps a task ticked off by hand with no pomodoros completed", async () => {
+    const { taskId } = await dayStore.addTask(DAY, { title: "Ticked", estimatedPomodoros: 1 });
+    await dayStore.setTaskCompletion(DAY, taskId!, true);
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId!, 1);
+
+    expect(await statusOf(taskId!)).toBe("completed");
+  });
+
   it("a recurring +1 adds a pomodoro straight after its last one, past an event", async () => {
     await dayStore.syncDay(DAY);
     const { recurring } = await dayStore.getRecurring(DAY);

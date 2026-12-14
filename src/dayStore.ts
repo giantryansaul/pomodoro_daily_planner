@@ -978,7 +978,7 @@ export const dayStore = {
     bundle.timeline = timeline;
     bundle.tasks = bundle.tasks.map((entry) =>
       entry.id === taskId
-        ? { ...entry, estimatedPomodoros: next, status: completed >= next ? "completed" : entry.status }
+        ? { ...entry, estimatedPomodoros: next, status: completed === 0 ? entry.status : completed >= next ? "completed" : "pending" }
         : entry,
     );
     writeDayBundle(bundle);
