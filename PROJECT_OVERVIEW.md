@@ -5,8 +5,8 @@
 Pom Day is a frontend-only web app for starting the day with a clear plan. It guides the user through a focused morning flow:
 
 1. Use a paused-by-default 10-minute planning timer to choose the day intentionally.
-2. Edit tasks, recurring items, and known calendar events on one planning page.
-3. Save the day to generate a Pomodoro-based timeline around those constraints.
+2. List tasks with pomodoro estimates, and add recurring items and known calendar events, on one planning page.
+3. Place each task's pomodoros on the calendar by hand: drag from the list, add on an empty slot, or click the highlighted next open slot.
 4. Execute the day with a chronological timeline and live active-task timer view.
 
 The first release is single-user and runs entirely in the browser. All data lives in `localStorage`. Calendar and Obsidian integrations can be added later as adapter modules without rewriting the core planner.
@@ -31,9 +31,9 @@ If you are making changes, start here and follow this order:
 - Daily recurring checklist with per-day completion.
 - Manual fixed-event input for schedule constraints.
 - Importing calendar events from an `.ics` file or Google Calendar export zip, chosen by hand in the Options menu.
-- Pomodoro schedule generation with 25/5 defaults.
+- Manual task placement with 25/5 pomodoros: drag from the list onto the calendar, add on an empty slot, or click the next open slot. Pomodoros that would overlap an event land after it; nothing is re-planned.
 - Calendar timeline view with an active timer panel.
-- Timeline edit/recalculate flow for revising the day after generation.
+- Moving pomodoros, or sending a task back to the list, to revise the day. Nothing recalculates the day.
 
 ### Out of scope for v1
 
@@ -48,7 +48,7 @@ If you are making changes, start here and follow this order:
 
 - The app is a single Vite-built static site. There is no server-side component.
 - All durable writes go through `src/dayStore.ts`, which is the only module that touches `localStorage`.
-- The planner (`src/planner.ts`) is pure and consumes/returns plain data. It has no I/O.
+- The placement rule (`src/planner/placement.ts`) is pure and consumes/returns plain data. It has no I/O.
 - React components read and write through `dayStore`; they do not touch storage directly.
 
 ## Data Durability Rules
@@ -85,8 +85,8 @@ See `docs/milestones.md` for full details. Current milestone sequence:
 
 1. Foundation and documentation.
 2. Data model and persistence (localStorage layer).
-3. Daily editing workspace (pre-generation).
-4. Pomodoro planning engine and generation wiring.
+3. Daily editing workspace.
+4. Placement rule and manual task placement.
 5. Timeline and active timer UI.
 6. QA hardening and release readiness.
 7. React-only refactor (done): backend and SQLite removed; storage moved to `localStorage`.

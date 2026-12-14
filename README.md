@@ -1,6 +1,6 @@
 # Pom Day
 
-A frontend-only morning planner. Pick a few tasks, mark recurring items, drop in fixed events, generate a Pomodoro timeline, and run the day with a live timer. Everything is stored in your browser's `localStorage` — there is no backend and no network call.
+A frontend-only morning planner. Pick a few tasks, mark recurring items, drop in fixed events, place each task's pomodoros on the calendar by hand, and run the day with a live timer. Everything is stored in your browser's `localStorage` — there is no backend and no network call.
 
 ## Stack
 
@@ -41,7 +41,7 @@ All state is in `window.localStorage` under these keys:
 - `pomDay.schemaVersion`
 - `pomDay.dayBoundaryDefaults`
 - `pomDay.recurringTemplates`
-- `pomDay.day.<YYYY-MM-DD>` (one bundle per day: tasks, fixed events, recurring instances, generated timeline, timer session)
+- `pomDay.day.<YYYY-MM-DD>` (one bundle per day: tasks, fixed events, recurring instances, timeline, timer session)
 
 Clearing browser storage resets the app to first-run defaults.
 

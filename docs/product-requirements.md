@@ -8,39 +8,30 @@ Help a single user start each day with a concrete, time-boxed execution plan by 
 
 By the end of the morning planning session, the user has:
 
-- A ranked list of high-priority tasks.
-- A checked/unchecked recurring checklist for the day.
-- Their known fixed events entered.
-- A generated timeline with task and break blocks.
+- A list of the day's tasks, each with a pomodoro estimate.
+- Their known events on the calendar (typed in or imported).
+- Each task's pomodoros placed on the calendar, by hand.
 - A currently active timer with clear next action.
 
 ## Required user flow
 
-The app uses two primary modes for a day: **editing** and **timeline**.
+The day is one page: a task list, the calendar and the timer. The user plans and runs the day without leaving it.
 
-1. **Editing mode**
-   - First load for a day without a generated timeline opens the editing workspace.
-   - The user sees the planning timer on the right, paused by default.
-   - The user can start, pause, and reset the 10-minute planning timer.
-   - Three edit panels are visible at the same time:
-     - add/edit/remove tasks
-     - eliminate or restore recurring tasks for the day
-     - add/edit/remove manual calendar events
-   - The user chooses **Save Day** to persist edits and generate the timeline.
-2. **Timeline mode**
-   - After Save Day, the edit panels go away and the user sees the generated timeline.
-   - The timeline is rendered chronologically and includes fixed events, focus blocks, and breaks.
-   - The active timer panel remains available for execution controls.
-3. **Edit Timeline for Day**
-   - From timeline mode, the user can reopen the editing workspace.
-   - Saving again recalculates the day from the latest tasks, recurring selections, and events.
-   - Regeneration must not duplicate fixed events or leave stale planned blocks in the timeline.
+1. **List tasks.** The user adds tasks with a pomodoro estimate (1 to 5). A new task goes on the list and not on the calendar.
+2. **Place tasks.** Nothing places tasks automatically. The user does it by:
+   - dragging a task from the list onto the calendar, with a live preview of where its pomodoros will land;
+   - adding a task from an empty calendar slot, which places it there;
+   - clicking the **next open slot** band, which places the first task that still has pomodoros off the calendar.
+   A task on the calendar can be moved, resized (events) or sent **Back to list**. The list shows `Not on calendar` or `n of m on calendar` for each task.
+3. **Run the day.** Start the timer on a block, complete blocks, and the timer follows the calendar.
+
+Recurring tasks with a set time are the only things that go on the calendar by themselves.
 
 ## Functional requirements
 
 ### Daily tasks
 
-- User can create, edit, delete, reorder, and prioritize daily tasks.
+- User can create, edit, delete and reorder daily tasks.
 - Every visible task row has an Edit control for in-place title and estimated Pomodoro changes.
 - Task fields: title, estimated pomodoros (optional), notes (optional), priority rank.
 - Tasks are tied to a specific day.
@@ -55,15 +46,17 @@ The app uses two primary modes for a day: **editing** and **timeline**.
 
 - User can add, edit, and remove fixed events for the selected day.
 - Events are treated as non-negotiable schedule constraints.
-- Duplicate or invalid event entries are ignored/rejected before timeline generation.
+- Duplicate or invalid event entries are ignored/rejected before it reaches the calendar.
 - User can import events from an `.ics` calendar file (Google Calendar export: a `.zip` with one `.ics` per calendar, or a single `.ics`) via **Import calendar…** in the Options menu. The file is read in the browser only; today plus the next 6 days are imported, and re-importing replaces each imported calendar's events without touching manual ones.
 
-### Plan generation
+### Placing tasks
 
-- Generated blocks include focus and break types with start/end times.
-- The generator respects fixed events and day boundaries.
-- If work cannot fit, system returns explicit overflow/unscheduled information.
-- Repeated generation for the same day replaces prior planned blocks instead of appending duplicates.
+- A pomodoro is 25 minutes of focus plus a 5-minute break, 30 minutes in all, and needs 30 free minutes.
+- Drops, moves, resizes and the start of the next open slot sit on 5-minute marks.
+- Placing a task puts only the pomodoros that are not on the calendar yet. A pomodoro that would overlap an event lands after the event (see `docs/planner-engine.md`).
+- Pomodoros that would end after the day end are not placed; the task keeps them in the list and the preview says how many won't fit.
+- The **next open slot** is the earliest gap of at least 30 free minutes from now (or the day start) to the day end. It is highlighted on the calendar with the title of the first task that still needs placing. With every task placed, there is no highlight.
+- No action other than the user's own drag, click-to-place, **Back to list** or delete changes where a task's pomodoros sit. Adding an event never moves a task; a clash is shown and left for the user to fix.
 - Timeline display order is chronological by timestamp, not insertion order.
 
 ### Timer execution
@@ -75,7 +68,7 @@ The app uses two primary modes for a day: **editing** and **timeline**.
 
 - Frontend-only operation. No required network access; the static bundle works offline once loaded.
 - Durable per-browser persistence in `window.localStorage`. Data does not sync across browsers or devices.
-- Deterministic scheduling output for identical inputs.
+- Deterministic placement for identical inputs.
 - Fast startup suitable for daily morning use.
 - Accessible UI controls and clear text contrast.
 
@@ -92,10 +85,10 @@ The app uses two primary modes for a day: **editing** and **timeline**.
 
 ## Acceptance criteria (v1)
 
-- A first-time user can use the editing workspace, save the day, and run a generated timeline without docs.
+- A first-time user can list tasks, place them on the calendar and run the day without docs.
 - Data remains available after app restart. State is persisted.
-- Overflow scenarios are visible and understandable.
+- Pomodoros that won't fit before the day end are visible and understandable.
 - Active timer accurately reflects current block and elapsed/remaining time.
-- Refreshing and saving the day again does not duplicate fixed events in the generated timeline.
-- Events and generated blocks display in chronological order, including early events before later events.
+- Reloading the page moves nothing and does not duplicate events.
+- Events and blocks display in chronological order, including early events before later events.
 
