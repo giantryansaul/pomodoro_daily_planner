@@ -1,4 +1,4 @@
-import { FOCUS_SESSION_MINUTES } from "../planner";
+import { FOCUS_SESSION_MINUTES } from "./placement";
 import type { RecurringTemplateKind } from "../types";
 import type { RecurringItemTimed } from "./types";
 import { durationMinutesFromRange, formatMinutesToHhmm, parseHhmmToMinutes } from "./time";

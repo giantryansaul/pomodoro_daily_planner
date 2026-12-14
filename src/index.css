@@ -715,10 +715,6 @@ ol {
   letter-spacing: -0.08em;
 }
 
-.warning {
-  color: var(--warning);
-}
-
 .conflict-banner {
   display: flex;
   align-items: center;

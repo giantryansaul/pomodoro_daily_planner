@@ -1,112 +1,56 @@
-# Planner Engine Specification (v1)
+# Planner Engine Specification (v2)
 
 ## Objective
 
-Generate a deterministic daily timeline that places focus and break blocks around fixed events while preserving priority order and making overflow explicit.
+The user places tasks on the calendar by hand. The planner has two jobs:
 
-## Inputs
+- **The placement rule:** turn a start time, a pomodoro count and the calendar's busy time into pomodoro positions. Dropping or adding a task uses it.
+- **Keeping the timeline in step with the day (`syncTimeline`):** events and recurring items get their blocks. A task's pomodoros are never moved by it.
 
-- Ordered task list with optional `estimated_pomodoros`.
-- Fixed events with start/end times.
-- Planning window start/end for the day (interpreted in selected local day key).
-- Pomodoro defaults: `focusMinutes=25`, `breakMinutes=5`.
+Nothing re-plans the day. A task's pomodoros change only when the user places a task, moves a pomodoro, sends a task back to the list, or deletes it.
 
-## Outputs
+## The placement rule
 
-- Ordered `ScheduleBlock[]` with `focus`, `break`, `fixed_event`, and `recurring_event` entries.
-- `unscheduledTasks` array with reasons when all tasks cannot be fitted.
-- Summary totals (scheduled focus minutes, break minutes, unscheduled count) — derivable from the returned blocks.
+The rule lives in `src/planner/placement.ts` (`placePomodoros`). It's a pure function with no storage access.
 
-## Deterministic algorithm
+- **Pomodoro:** 25 minutes of focus plus a 5-minute break, 30 minutes in all (`FOCUS_SESSION_MINUTES`). A pomodoro needs 30 free minutes.
+- **Start:** the requested start, rounded to 5 minutes.
+- **Each pomodoro, in order:** while its 30 minutes would overlap anything busy, the cursor jumps to the end of what it overlaps. The pomodoro is placed there, and the next one starts where it ends. This is the spill rule: with a one-hour event in half an hour, a 3-pomodoro task puts 1 pomodoro before the event and 2 after it.
+- **Busy time** is every block on the timeline (`busyRangesFromTimeline`): fixed events, recurring events, recurring task sessions, other tasks' pomodoros, and completed blocks.
+- **Day end:** a pomodoro that would end after the day end isn't placed. It and any later ones are returned as `unplacedCount` and stay in the list.
+- **Output:** each placed pomodoro becomes one `focus` block and one `break` block (`focusAndBreakBlocks`). Both carry the same `sourceTaskId` and `sourceDailyRecurringId`. The break is labelled "Break".
 
-1. Normalize and validate inputs.
-2. Build occupied timeline from fixed events, recurring calendar events, and any blocks kept from a previous plan (completed work, the active timer block).
-3. Place recurring task sessions: each recurring window keeps its pomodoro count (window length / 30m). A session that would overlap an occupied range slides to the end of that range, so `07:30 x4` with an `08:00-09:00` event becomes `07:30, 09:00, 09:30, 10:00`. Each placed session joins the occupied timeline.
-3a. Compute free windows between planning start/end and the occupied timeline.
-4. Expand each task into required focus sessions:
-   - If `estimated_pomodoros` exists, use that count.
-   - If missing, default to one focus session.
-5. Fill free windows in strict priority order:
-   - Place a focus block if full duration fits.
-   - Place a break block after each focus block unless:
-     - next block is fixed event with no gap, or
-     - focus block is the final scheduled block of the day.
-6. Continue until sessions are exhausted or no valid window remains.
-7. Emit overflow entries for remaining sessions/tasks.
+`nextOpenSlot` uses the same busy time to find the earliest gap of at least 30 free minutes from now (or the day start) that ends by the day end.
 
-No randomness is allowed in allocation. Equal-priority ties use stable task order from input.
+## Store operations (`src/dayStore.ts`)
 
-Normalization requirements:
+- **`addTask`:** adds a task to the bottom of the list, off the calendar.
+- **`placeTask(dateIso, taskId, startTimeIso, dayEndTimeHhmm)`:** places the task's pomodoros that aren't on the calendar yet (`max(1, estimate)` minus its focus blocks of any status), from `startTimeIso`, with the spill rule. The day end is `dayEndTimeHhmm` on that day. A completed task is refused.
+- **`unplaceTask`:** takes the task's planned pomodoros (focus blocks and their breaks) off the calendar. Completed pomodoros stay. The task stays in the list.
+- **`appendTaskWithPreferredStart`:** `addTask`, then `placeTask` at the chosen calendar slot.
+- **`appendFixedEvent`, `removeFixedEventById`, imports:** change only event blocks. A task under a new event stays where it is, and the clash is shown.
+- **`resetDay`:** clears the timeline, completion and the timer, then runs `syncTimeline`. Every task goes back to the list, and recurring tasks are laid out at their set time again.
+- **`clearDay`:** removes tasks and hand-added events, keeps imported events, re-creates recurring items, then runs `syncTimeline`.
+- **Day start and end** are saved defaults only. Changing them moves nothing.
 
-- Convert all event/window inputs to canonical timeline instants after local-day validation.
-- Reject ambiguous or invalid local times before scheduling.
-- Reject inputs whose normalized instants fall outside the selected day key.
+## `syncTimeline`
 
-## Scheduling rules
+Store methods that add, remove or change tasks, events or recurring items run it before saving, and the app runs it (`syncDay`) when the day loads. It's how saved days are fixed up; there's no migration step. In order:
 
-- Focus blocks cannot overlap fixed events.
-- Break blocks cannot overlap fixed events.
-- No focus block splitting in v1 (a focus block must fully fit a window).
-- Minimum schedulable gap is full focus duration.
-- Break block may be omitted when it does not fit before a fixed event.
+1. **Adopt legacy breaks:** a `break` with no source ids that starts at a focus block's end takes that focus block's `sourceTaskId` and `sourceDailyRecurringId`. Days saved before breaks carried a source are fixed this way, so deleting a task takes its breaks with it.
+2. **Drop orphans:** remove focus and break blocks whose task or daily recurring item no longer exists, and planned breaks that have no focus block of the same source ending at their start.
+3. **Fixed events:** each fixed event has exactly one `fixed_event` block. An existing block takes the event's title and times and keeps its status. A missing one is created. Blocks whose event is gone are removed.
+4. **Recurring calendar events:** each timed `calendar_event` daily item has one `recurring_event` block. An existing block is kept as it is. A missing one is created, unless the item is already completed. Blocks whose item is gone are removed.
+5. **Recurring tasks:** a daily item of kind `task` with a start time, not completed, and with **no** blocks on the timeline is laid out with the placement rule: start at the item's time, count is the item's estimate, busy time is the whole timeline, and there's no day end. Items are laid out in start-time order, so they slide past events and each other. "Has any blocks, completed or planned" is the laid-out test, so a laid-out item is never laid out again because something was added later.
+6. **Task pomodoros:** never moved.
+7. **The timer:** if a block it removed was the timer's `activeBlockId`, the timer resets.
 
-## Edge-case handling
+## Timer coupling
 
-### Invalid event ranges
+- The timer reads its active block id from the day bundle's `timerSession`, and the ordered blocks from the same bundle's `timeline`.
+- Removing a block the timer is on (unplacing, deleting a task or event, or a removal by `syncTimeline`) resets the timer instead of leaving a dead `activeBlockId`.
+- Completing or reverting a break never changes a task's status. Only focus blocks count.
 
-- Reject events where `start >= end`.
-- Reject events outside the selected day.
+## Clashes
 
-### Event overlaps
-
-- Prevent creation of overlapping fixed events.
-- If overlap exists in legacy/corrupt data, planner returns validation error.
-
-### Insufficient time
-
-- Generate partial plan for what fits.
-- Return unscheduled sessions with reason `insufficient_free_time`.
-- UI must show a clear warning with unscheduled counts.
-
-### Too-small free windows
-
-- Ignore windows smaller than focus duration.
-- Optionally expose this in diagnostics for user understanding.
-
-### Day boundary exhaustion
-
-- Do not carry remaining sessions to next day automatically in v1.
-- Keep unscheduled output so user can manually move work.
-
-## Timer coupling rules
-
-- Planner output is immutable once execution starts unless the user regenerates the plan.
-- Regeneration (`dayStore.generatePlan` / `dayStore.regenerateTimeline`) replaces only `planned` blocks. Completed blocks and the timer's active block (with its paired break) are kept in place and treated as occupied.
-- Completed tasks and completed recurring items are not planned again; pomodoros already covered by a kept active block are subtracted from the task's count.
-- Only **Reset Day** (`dayStore.resetAndGenerate`) clears completions and the timer, and it asks for confirmation.
-- The currently active/running block is never deleted during regeneration in v1.
-- If a regenerated timeline conflicts with the current active block timing, the regeneration flow must return an explicit conflict and require user action (skip/complete/pause and retry).
-- The timer reads its active block id from the day bundle's `timerSession` and the ordered blocks from the same bundle's `timeline` array.
-
-## Pseudocode
-
-```text
-validate(inputs)
-windows = computeFreeWindows(dayStart, dayEnd, fixedEvents)
-sessions = expandTasksToSessions(tasks)
-blocks = fixedEventsAsBlocks(fixedEvents)
-
-for session in sessions (priority order):
-  window = firstWindowThatFits(windows, focusMinutes)
-  if no window:
-    markUnscheduled(session, insufficient_free_time)
-    continue
-  focus = placeFocus(window, session, focusMinutes)
-  add(blocks, focus)
-  if breakCanFitAfterFocus(window, breakMinutes, nextFixedEvent):
-    add(blocks, placeBreak(window, breakMinutes))
-  updateWindows(windows, usedRange)
-
-return ordered(blocks), unscheduled
-```
-
+Clashes are shown, not fixed. Overlapping blocks get the clash highlight and the conflict banner. Nothing re-plans to clear them.

@@ -14,14 +14,14 @@ export type UseDayBootstrapArgs = {
   setEvents: Dispatch<SetStateAction<EventInput[]>>;
   setTimeline: Dispatch<SetStateAction<Block[]>>;
   setTimer: Dispatch<SetStateAction<TimerSession | null>>;
-  setUnscheduledCount: Dispatch<SetStateAction<number>>;
   setDayStartTime: Dispatch<SetStateAction<string>>;
   setDayEndTime: Dispatch<SetStateAction<string>>;
 };
 
 /**
- * Initial load: reads tasks, recurring, events, timeline, timer, day boundaries;
- * generates a plan when the timeline is empty.
+ * Initial load: applies any parked import, syncs the timeline (events and recurring items onto the
+ * calendar; task pomodoros stay where they are), then reads tasks, recurring, events, timeline, timer
+ * and day boundaries.
  */
 export function useDayBootstrap({
   setTasks,
@@ -29,7 +29,6 @@ export function useDayBootstrap({
   setEvents,
   setTimeline,
   setTimer,
-  setUnscheduledCount,
   setDayStartTime,
   setDayEndTime,
 }: UseDayBootstrapArgs): { loadDay: () => Promise<void>; loading: boolean } {
@@ -44,7 +43,8 @@ export function useDayBootstrap({
     setDayEndTime(dayEnd);
 
     // Events an earlier import parked for this day land before the day is read.
-    await dayStore.applyPendingImport(dateIso, { dayStartTimeHhmm: dayStart, dayEndTimeHhmm: dayEnd });
+    await dayStore.applyPendingImport(dateIso);
+    await dayStore.syncDay(dateIso);
 
     const [tasksData, recurringData, eventsData, timelineData, timerData] = await Promise.all([
       dayStore.getTasks(dateIso),
@@ -58,27 +58,8 @@ export function useDayBootstrap({
     setRecurring(normalizeRecurring(recurringData.recurring));
     setEvents(mapStoreEventsToClientRows(eventsData.events));
 
-    let nextTimeline = sortByStartTime(timelineData.blocks);
-    let nextTimerSession = timerData.session;
-    if (nextTimeline.length === 0) {
-      const planData = await dayStore.generatePlan(dateIso, { dayStartTimeHhmm: dayStart, dayEndTimeHhmm: dayEnd });
-      setUnscheduledCount(planData.unscheduledTasks.length);
-      const [timelineReload, tasksReload, recurringReload, eventsReload, timerReload] = await Promise.all([
-        dayStore.getTimeline(dateIso),
-        dayStore.getTasks(dateIso),
-        dayStore.getRecurring(dateIso),
-        dayStore.getEvents(dateIso),
-        dayStore.getTimerSession(dateIso),
-      ]);
-      nextTimeline = sortByStartTime(timelineReload.blocks);
-      setTasks(mapStoreTasksToClientRows(tasksReload.tasks));
-      setRecurring(normalizeRecurring(recurringReload.recurring));
-      setEvents(mapStoreEventsToClientRows(eventsReload.events));
-      nextTimerSession = timerReload.session;
-    }
-
-    setTimeline(nextTimeline);
-    setTimer(nextTimerSession);
+    setTimeline(sortByStartTime(timelineData.blocks));
+    setTimer(timerData.session);
     setLoading(false);
   }, [
     setTasks,
@@ -86,7 +67,6 @@ export function useDayBootstrap({
     setEvents,
     setTimeline,
     setTimer,
-    setUnscheduledCount,
     setDayStartTime,
     setDayEndTime,
   ]);

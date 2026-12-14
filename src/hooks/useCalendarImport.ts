@@ -29,27 +29,21 @@ export type CalendarImportNotice = { text: string; tone: "error" | "info" };
 export type CalendarImportDialogPatch = Partial<Pick<CalendarImportDialogState, "picks" | "includeFree" | "ownerEmail">>;
 
 export type UseCalendarImportArgs = {
-  dayStartTime: string;
-  dayEndTime: string;
   /** Today's events; the status line counts the imported ones so deletes and clears stay reflected. */
   events: EventInput[];
   setTimer: Dispatch<SetStateAction<TimerSession | null>>;
   refreshEventsFromStore: () => Promise<void>;
   refreshTimelineAndRelated: (setTimer: Dispatch<SetStateAction<TimerSession | null>>) => Promise<void>;
-  setUnscheduledCount: Dispatch<SetStateAction<number>>;
-  /** Closes an open timeline edit, whose block a re-plan may have moved or removed. */
+  /** Closes an open timeline edit, whose block the import may have changed or removed. */
   clearTimelineEdit: () => void;
 };
 
 /** Reads a calendar export, lets the user pick calendars in a dialog, and imports the 7-day window. */
 export function useCalendarImport({
-  dayStartTime,
-  dayEndTime,
   events,
   setTimer,
   refreshEventsFromStore,
   refreshTimelineAndRelated,
-  setUnscheduledCount,
   clearTimelineEdit,
 }: UseCalendarImportArgs) {
   const [lastImportedAt, setLastImportedAt] = useState<string | null>(null);
@@ -61,8 +55,6 @@ export function useCalendarImport({
   useEffect(() => {
     void dayStore.getCalendarImportRecord().then((record) => setLastImportedAt(record.lastImportedAt));
   }, []);
-
-  const plannerWindow = { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime };
 
   const chooseFile = useCallback(async (file: File): Promise<void> => {
     setNotice(null);
@@ -119,13 +111,11 @@ export function useCalendarImport({
       ownerEmail,
     });
     // Every calendar in the file is replaced, so an unticked one loses its earlier imported events.
-    const result = await dayStore.importCalendarEvents(
+    await dayStore.importCalendarEvents(
       PLANNER_DATE_ISO,
       pieces,
       sources.map((source) => source.key),
-      plannerWindow,
     );
-    setUnscheduledCount(result.unscheduledTasks.length);
     await refreshEventsFromStore();
     await refreshTimelineAndRelated(setTimer);
     clearTimelineEdit();
@@ -137,8 +127,7 @@ export function useCalendarImport({
 
   const removeImported = async (): Promise<void> => {
     if (!window.confirm("Remove imported events from today and the coming days?")) return;
-    const result = await dayStore.removeImportedEvents(PLANNER_DATE_ISO, plannerWindow);
-    setUnscheduledCount(result.unscheduledTasks.length);
+    await dayStore.removeImportedEvents(PLANNER_DATE_ISO);
     await refreshEventsFromStore();
     await refreshTimelineAndRelated(setTimer);
     clearTimelineEdit();

@@ -1,14 +1,13 @@
 import { mergeImportedEvents } from "./calendarImport/mergeImported";
 import type { ImportInput } from "./calendarImport/types";
-import { type GeneratePlanOptions, FOCUS_SESSION_MINUTES, generatePlan } from "./planner";
 import { addDaysIso, localDateIso } from "./planner/constants";
+import { FOCUS_SESSION_MINUTES, busyRangesFromTimeline, focusAndBreakBlocks, placePomodoros } from "./planner/placement";
 import { StorageKeys, readJson, writeJson } from "./storage/local";
 import type {
   DailyRecurringItem,
   DayBoundaryDefaults,
   EventInput,
   FixedEvent,
-  PlannerResult,
   RecurringTemplate,
   RecurringTemplateInput,
   RecurringTemplateKind,
@@ -42,14 +41,10 @@ interface CalendarImportRecord {
   pending: Record<string, ImportInput[]>;
 }
 
-interface PlannerWindowInput {
-  dayStartTimeHhmm?: string;
-  dayEndTimeHhmm?: string;
-}
-
 const DEFAULT_DAY_START_TIME = "07:00";
 const DEFAULT_DAY_END_TIME = "19:00";
 const HHMM_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** An import covers today plus this many following days. */
 const IMPORT_LATER_DAYS = 6;
 
@@ -320,134 +315,235 @@ function eventKey(event: EventInput): string {
   return `${event.title.trim()}|${event.startTimeIso}|${event.endTimeIso}`;
 }
 
-function dailyRecurringToFixedEvent(dateIso: string, dayPlanId: string, item: DailyRecurringItem): FixedEvent | null {
-  if (!item.startTimeSnapshotHhmm) return null;
-  const start = new Date(`${dateIso}T${item.startTimeSnapshotHhmm}:00`);
-  if (Number.isNaN(start.getTime())) return null;
+function localMsOnDay(dateIso: string, hhmm: string): number {
+  return new Date(`${dateIso}T${hhmm}:00`).getTime();
+}
 
-  if (item.kind === "calendar_event") {
-    if (!item.endTimeSnapshotHhmm) return null;
-    let end = new Date(`${dateIso}T${item.endTimeSnapshotHhmm}:00`);
-    if (Number.isNaN(end.getTime())) return null;
-    if (end.getTime() <= start.getTime()) {
-      end = new Date(end.getTime() + 24 * 60 * 60 * 1000);
-    }
-    return {
-      id: item.id,
-      dayPlanId,
-      title: item.titleSnapshot,
-      startTimeIso: start.toISOString(),
-      endTimeIso: end.toISOString(),
-    };
-  }
+function isPomodoroBlock(block: ScheduleBlock): boolean {
+  return block.blockType === "focus" || block.blockType === "break";
+}
 
-  const pomos = clampRecurringPomodoros(item.estimatedPomodoros ?? 1);
-  const end = new Date(start.getTime() + pomos * FOCUS_SESSION_MINUTES * 60_000);
+function startsAtEndOf(next: ScheduleBlock, previous: ScheduleBlock): boolean {
+  return new Date(next.startTimeIso).getTime() === new Date(previous.endTimeIso).getTime();
+}
+
+function sameSource(a: ScheduleBlock, b: ScheduleBlock): boolean {
+  return a.sourceTaskId === b.sourceTaskId && a.sourceDailyRecurringId === b.sourceDailyRecurringId;
+}
+
+/** Breaks saved before breaks carried a source take the source of the focus block they follow. */
+function adoptLegacyBreaks(timeline: ScheduleBlock[]): ScheduleBlock[] {
+  const focusBlocks = timeline.filter((block) => block.blockType === "focus");
+  return timeline.map((block) => {
+    if (block.blockType !== "break" || block.sourceTaskId || block.sourceDailyRecurringId) return block;
+    const focus = focusBlocks.find((candidate) => startsAtEndOf(block, candidate));
+    if (!focus) return block;
+    return { ...block, sourceTaskId: focus.sourceTaskId, sourceDailyRecurringId: focus.sourceDailyRecurringId };
+  });
+}
+
+/** Drops pomodoro blocks whose task or recurring item is gone, and planned breaks left without their focus block. */
+function dropOrphanPomodoroBlocks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
+  const taskIds = new Set(bundle.tasks.map((task) => task.id));
+  const recurringIds = new Set(bundle.dailyRecurring.map((item) => item.id));
+  const sourced = timeline.filter(
+    (block) =>
+      !isPomodoroBlock(block)
+      || ((!block.sourceTaskId || taskIds.has(block.sourceTaskId))
+        && (!block.sourceDailyRecurringId || recurringIds.has(block.sourceDailyRecurringId))),
+  );
+  const focusBlocks = sourced.filter((block) => block.blockType === "focus");
+  return sourced.filter(
+    (block) =>
+      block.blockType !== "break"
+      || block.status !== "planned"
+      || focusBlocks.some((focus) => sameSource(focus, block) && startsAtEndOf(block, focus)),
+  );
+}
+
+function eventBlock(
+  bundle: DayBundle,
+  source: { sourceEventId: string | null; sourceDailyRecurringId: string | null },
+  blockType: "fixed_event" | "recurring_event",
+  label: string,
+  startTimeIso: string,
+  endTimeIso: string,
+): ScheduleBlock {
   return {
-    id: item.id,
-    dayPlanId,
-    title: item.titleSnapshot,
-    startTimeIso: start.toISOString(),
-    endTimeIso: end.toISOString(),
+    id: newId(),
+    dayPlanId: bundle.id,
+    sourceTaskId: null,
+    sourceDailyRecurringId: source.sourceDailyRecurringId,
+    sourceEventId: source.sourceEventId,
+    blockType,
+    label,
+    startTimeIso,
+    endTimeIso,
+    sequenceIndex: 0,
+    status: "planned",
   };
 }
 
-/**
- * Blocks that survive a re-plan: anything not `planned` (completed work) plus the block the timer
- * is on, with its paired break, so a running or paused pomodoro is never pulled out from under the user.
- */
-function blocksKeptAcrossReplan(bundle: DayBundle): ScheduleBlock[] {
-  const activeId = bundle.timerSession.activeBlockId;
-  const active = activeId ? bundle.timeline.find((block) => block.id === activeId) : undefined;
-  const activePairedBreak = active?.blockType === "focus"
-    ? bundle.timeline.find((block) => block.blockType === "break" && block.startTimeIso === active.endTimeIso)
-    : undefined;
-  return bundle.timeline.filter(
-    (block) => block.status !== "planned" || block === active || block === activePairedBreak,
+/** Gives each fixed event exactly one block that follows its title and times, keeping the block's status. */
+function syncFixedEventBlocks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
+  const eventsById = new Map(bundle.fixedEvents.map((event) => [event.id, event]));
+  const seen = new Set<string>();
+  const kept = timeline.flatMap((block) => {
+    if (block.blockType !== "fixed_event") return [block];
+    const event = block.sourceEventId ? eventsById.get(block.sourceEventId) : undefined;
+    if (!event || seen.has(event.id)) return [];
+    seen.add(event.id);
+    return [{ ...block, label: event.title, startTimeIso: event.startTimeIso, endTimeIso: event.endTimeIso }];
+  });
+  const missing = bundle.fixedEvents
+    .filter((event) => !seen.has(event.id))
+    .map((event) =>
+      eventBlock(bundle, { sourceEventId: event.id, sourceDailyRecurringId: null }, "fixed_event", event.title, event.startTimeIso, event.endTimeIso),
+    );
+  return [...kept, ...missing];
+}
+
+/** Today's range of a recurring calendar event; an end at or before the start runs past midnight. */
+function recurringEventRange(dateIso: string, item: DailyRecurringItem): { startMs: number; endMs: number } | null {
+  if (!item.startTimeSnapshotHhmm || !item.endTimeSnapshotHhmm) return null;
+  const startMs = localMsOnDay(dateIso, item.startTimeSnapshotHhmm);
+  const endMs = localMsOnDay(dateIso, item.endTimeSnapshotHhmm);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
+  return { startMs, endMs: endMs <= startMs ? endMs + DAY_MS : endMs };
+}
+
+/** Gives each timed recurring calendar event one block; an existing block is left as it is. */
+function syncRecurringEventBlocks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
+  const timedItems = new Map(
+    bundle.dailyRecurring
+      .filter((item) => item.kind === "calendar_event" && recurringEventRange(bundle.dateIso, item))
+      .map((item) => [item.id, item]),
   );
-}
-
-function replacePlannedTimeline(bundle: DayBundle, keptBlocks: ScheduleBlock[], newPlannedBlocks: ScheduleBlock[]): void {
-  const keptIds = new Set(keptBlocks.map((block) => block.id));
-  if (bundle.timerSession.activeBlockId && !keptIds.has(bundle.timerSession.activeBlockId)) {
-    bundle.timerSession = {
-      ...bundle.timerSession,
-      activeBlockId: null,
-    };
-  }
-  bundle.timeline = [...keptBlocks, ...newPlannedBlocks];
-}
-
-/** Start times of each task's planned focus sessions that a re-plan is about to replace, in order. */
-function plannedFocusStartsByTaskId(bundle: DayBundle, keptBlocks: ScheduleBlock[]): Record<string, string[]> {
-  const kept = new Set(keptBlocks);
-  const startsByTaskId: Record<string, string[]> = {};
-  bundle.timeline
-    .filter((block) => block.blockType === "focus" && block.sourceTaskId && !kept.has(block))
-    .sort((a, b) => new Date(a.startTimeIso).getTime() - new Date(b.startTimeIso).getTime())
-    .forEach((block) => {
-      (startsByTaskId[block.sourceTaskId!] ??= []).push(block.startTimeIso);
+  const seen = new Set<string>();
+  const kept = timeline.filter((block) => {
+    if (block.blockType !== "recurring_event") return true;
+    const itemId = block.sourceDailyRecurringId;
+    if (!itemId || !timedItems.has(itemId) || seen.has(itemId)) return false;
+    seen.add(itemId);
+    return true;
+  });
+  const missing = [...timedItems.values()]
+    .filter((item) => !seen.has(item.id) && !item.isCompleted)
+    .map((item) => {
+      const range = recurringEventRange(bundle.dateIso, item)!;
+      return eventBlock(
+        bundle,
+        { sourceEventId: null, sourceDailyRecurringId: item.id },
+        "recurring_event",
+        item.titleSnapshot,
+        new Date(range.startMs).toISOString(),
+        new Date(range.endMs).toISOString(),
+      );
     });
-  return startsByTaskId;
+  return [...kept, ...missing];
 }
 
 /**
- * Re-plans the day and saves it. Tasks stay where they were on the timeline unless `reflow` is set,
- * so adding or removing one item does not repack every other task into the morning.
+ * Lays out each recurring task that has none of its blocks on the timeline yet, at its set time,
+ * sliding past anything already there. Items that are laid out are never moved again.
  */
-function generateAndPersist(
-  bundle: DayBundle,
-  plannerWindow: PlannerWindowInput,
-  planOptions?: GeneratePlanOptions,
-  { reflow = false }: { reflow?: boolean } = {},
-): PlannerResult {
-  const keptBlocks = blocksKeptAcrossReplan(bundle);
-  const preferredFocusStartsIsoByTaskId = reflow ? undefined : plannedFocusStartsByTaskId(bundle, keptBlocks);
-  const keptPlannedFocusCount = (matches: (block: ScheduleBlock) => boolean): number =>
-    keptBlocks.filter((block) => block.status === "planned" && block.blockType === "focus" && matches(block)).length;
-
-  // Completed work is already on the timeline; only plan what is left.
-  const tasksToPlan: Task[] = bundle.tasks
-    .filter((task) => task.status !== "completed")
-    .map((task) => ({
-      ...task,
-      estimatedPomodoros:
-        Math.max(1, task.estimatedPomodoros ?? 1) - keptPlannedFocusCount((block) => block.sourceTaskId === task.id),
-    }))
-    .filter((task) => task.estimatedPomodoros > 0);
-
-  const keptEventIds = new Set(keptBlocks.map((block) => block.sourceEventId).filter(Boolean));
-  const fixedEventsToPlan = bundle.fixedEvents.filter((event) => !keptEventIds.has(event.id));
-
-  const recurringTaskWindows: FixedEvent[] = [];
-  const recurringCalendarEvents: FixedEvent[] = [];
-  for (const item of bundle.dailyRecurring) {
-    if (item.isCompleted) continue;
-    const fe = dailyRecurringToFixedEvent(bundle.dateIso, bundle.id, item);
-    if (!fe) continue;
-    if (item.kind === "calendar_event") {
-      if (keptBlocks.some((block) => block.sourceDailyRecurringId === item.id)) continue;
-      recurringCalendarEvents.push(fe);
-    } else {
-      const alreadyKept = keptPlannedFocusCount((block) => block.sourceDailyRecurringId === item.id);
-      const shortenedEnd = new Date(fe.endTimeIso).getTime() - alreadyKept * FOCUS_SESSION_MINUTES * 60_000;
-      if (shortenedEnd <= new Date(fe.startTimeIso).getTime()) continue;
-      recurringTaskWindows.push({ ...fe, endTimeIso: new Date(shortenedEnd).toISOString() });
-    }
+function layOutRecurringTasks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
+  const laidOut = new Set(timeline.map((block) => block.sourceDailyRecurringId).filter(Boolean));
+  const pending = bundle.dailyRecurring
+    .filter((item) => item.kind !== "calendar_event" && item.startTimeSnapshotHhmm && !item.isCompleted && !laidOut.has(item.id))
+    .sort((a, b) => a.startTimeSnapshotHhmm!.localeCompare(b.startTimeSnapshotHhmm!) || a.sortOrder - b.sortOrder);
+  let next = timeline;
+  for (const item of pending) {
+    const startMs = localMsOnDay(bundle.dateIso, item.startTimeSnapshotHhmm!);
+    if (Number.isNaN(startMs)) continue;
+    const { placed } = placePomodoros({
+      startMs,
+      count: clampRecurringPomodoros(item.estimatedPomodoros ?? 1),
+      busy: busyRangesFromTimeline(next),
+      dayEndMs: Number.POSITIVE_INFINITY,
+    });
+    next = [
+      ...next,
+      ...focusAndBreakBlocks(placed, {
+        dayPlanId: bundle.id,
+        label: item.titleSnapshot,
+        sourceTaskId: null,
+        sourceDailyRecurringId: item.id,
+      }),
+    ];
   }
-  const result = generatePlan(
-    bundle.dateIso,
-    tasksToPlan,
-    fixedEventsToPlan,
-    bundle.id,
-    recurringTaskWindows,
-    recurringCalendarEvents,
-    parsePlannerWindow(plannerWindow),
-    { preferredFocusStartsIsoByTaskId, ...planOptions, occupiedRanges: keptBlocks },
+  return next;
+}
+
+/**
+ * Reconciles the timeline with the day's events and recurring items. It never moves a task's pomodoros:
+ * those change only through placing, unplacing, moving or deleting them.
+ */
+function syncTimeline(bundle: DayBundle): void {
+  let timeline = adoptLegacyBreaks(bundle.timeline);
+  timeline = dropOrphanPomodoroBlocks(bundle, timeline);
+  timeline = syncFixedEventBlocks(bundle, timeline);
+  timeline = syncRecurringEventBlocks(bundle, timeline);
+  timeline = layOutRecurringTasks(bundle, timeline);
+  const keptIds = new Set(timeline.map((block) => block.id));
+  clearTimerIfActiveBlockInSet(
+    bundle,
+    new Set(bundle.timeline.filter((block) => !keptIds.has(block.id)).map((block) => block.id)),
   );
-  replacePlannedTimeline(bundle, keptBlocks, result.blocks);
+  bundle.timeline = timeline;
+}
+
+function syncAndSave(bundle: DayBundle): void {
+  syncTimeline(bundle);
   writeDayBundle(bundle);
-  return result;
+}
+
+function addTaskToBundle(bundle: DayBundle, input: TaskInput): string | null {
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  if (!title) return null;
+  const taskId = newId();
+  const maxRank = bundle.tasks.reduce((current, task) => Math.max(current, task.priorityRank), 0);
+  bundle.tasks = [
+    ...bundle.tasks,
+    {
+      id: taskId,
+      dayPlanId: bundle.id,
+      title,
+      notes: input.notes ?? null,
+      priorityRank: maxRank + 1,
+      estimatedPomodoros: input.estimatedPomodoros ?? null,
+      status: "pending",
+    },
+  ];
+  return taskId;
+}
+
+type PlaceTaskResult = { ok: boolean; placedCount: number; unplacedCount: number };
+
+/** Places the task's pomodoros that are not on the calendar yet, from `startMs`, with the spill rule. */
+function placeTaskInBundle(bundle: DayBundle, taskId: string, startMs: number, dayEndTimeHhmm: string): PlaceTaskResult {
+  const refused: PlaceTaskResult = { ok: false, placedCount: 0, unplacedCount: 0 };
+  const task = bundle.tasks.find((entry) => entry.id === taskId);
+  if (!task || task.status === "completed" || Number.isNaN(startMs) || !HHMM_PATTERN.test(dayEndTimeHhmm)) {
+    return refused;
+  }
+  const onCalendar = bundle.timeline.filter((block) => block.sourceTaskId === taskId && block.blockType === "focus").length;
+  const { placed, unplacedCount } = placePomodoros({
+    startMs,
+    count: Math.max(0, Math.max(1, task.estimatedPomodoros ?? 1) - onCalendar),
+    busy: busyRangesFromTimeline(bundle.timeline),
+    dayEndMs: localMsOnDay(bundle.dateIso, dayEndTimeHhmm),
+  });
+  bundle.timeline = [
+    ...bundle.timeline,
+    ...focusAndBreakBlocks(placed, {
+      dayPlanId: bundle.id,
+      label: task.title,
+      sourceTaskId: task.id,
+      sourceDailyRecurringId: null,
+    }),
+  ];
+  return { ok: true, placedCount: placed.length, unplacedCount };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -498,20 +594,6 @@ function mergeImportedIntoBundle(bundle: DayBundle, pieces: ImportInput[], repla
   for (const eventId of removedIds) {
     stripTimelineBlocksForEvent(bundle, eventId);
   }
-}
-
-function parsePlannerWindow(input: PlannerWindowInput): PlannerWindowInput {
-  const { dayStartTimeHhmm, dayEndTimeHhmm } = input;
-  if (
-    typeof dayStartTimeHhmm !== "string"
-    || typeof dayEndTimeHhmm !== "string"
-    || !HHMM_PATTERN.test(dayStartTimeHhmm)
-    || !HHMM_PATTERN.test(dayEndTimeHhmm)
-    || dayStartTimeHhmm >= dayEndTimeHhmm
-  ) {
-    return {};
-  }
-  return { dayStartTimeHhmm, dayEndTimeHhmm };
 }
 
 function parseRecurringTemplateInput(input: RecurringTemplateInput | undefined): RecurringTemplateInput | null {
@@ -698,7 +780,7 @@ export const dayStore = {
   async updateRecurring(dateIso: string, updates: RecurringUpdate[]): Promise<void> {
     const bundle = loadOrCreateDayBundle(dateIso);
     applyRecurringUpdates(bundle, updates);
-    writeDayBundle(bundle);
+    syncAndSave(bundle);
   },
 
   async deleteRecurringTemplate(dateIso: string, recurringTemplateId: string): Promise<void> {
@@ -708,15 +790,7 @@ export const dayStore = {
     writeRecurringTemplates(nextTemplates);
     const bundle = loadOrCreateDayBundle(dateIso);
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const defaults = readDayBoundaryDefaults();
-    if (bundle.timeline.length > 0) {
-      generateAndPersist(bundle, {
-        dayStartTimeHhmm: defaults.dayStartTimeHhmm,
-        dayEndTimeHhmm: defaults.dayEndTimeHhmm,
-      });
-    } else {
-      writeDayBundle(bundle);
-    }
+    syncAndSave(bundle);
   },
 
   async setTaskCompletion(dateIso: string, taskId: string, completed: boolean): Promise<{ ok: boolean }> {
@@ -823,12 +897,8 @@ export const dayStore = {
     return { ok: true };
   },
 
-  async adjustTaskEstimatedPomodoros(
-    dateIso: string,
-    taskId: string,
-    delta: number,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean }> {
+  /** Changes the estimate only; the task's pomodoros on the calendar stay as they are. */
+  async adjustTaskEstimatedPomodoros(dateIso: string, taskId: string, delta: number): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const task = bundle.tasks.find((entry) => entry.id === taskId);
     if (!task) return { ok: false };
@@ -839,34 +909,17 @@ export const dayStore = {
       return { ok: true };
     }
 
-    const focusesForTask = bundle.timeline.filter(
-      (b) => b.sourceTaskId === taskId && b.blockType === "focus",
-    );
-    const plannedFirst = focusesForTask
-      .filter((b) => b.status === "planned")
-      .sort((a, b) => new Date(a.startTimeIso).getTime() - new Date(b.startTimeIso).getTime())[0];
-    const anchorFocus =
-      plannedFirst
-      ?? focusesForTask.sort(
-        (a, b) => new Date(a.startTimeIso).getTime() - new Date(b.startTimeIso).getTime(),
-      )[0];
-
-    const planOptions: GeneratePlanOptions | undefined =
-      anchorFocus != null
-        ? { preferredFirstFocusStartIsoByTaskId: { [taskId]: anchorFocus.startTimeIso } }
-        : undefined;
-
     bundle.tasks = bundle.tasks.map((entry) =>
       entry.id === taskId ? { ...entry, estimatedPomodoros: next } : entry,
     );
-    generateAndPersist(bundle, parsePlannerWindow(plannerWindow), planOptions);
+    writeDayBundle(bundle);
     return { ok: true };
   },
 
   async createRecurringTemplateForDay(
     dateIso: string,
     input: RecurringTemplateInput,
-  ): Promise<{ ok: boolean; recurring?: DailyRecurringItem[]; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean; recurring?: DailyRecurringItem[] }> {
     const validInput = parseRecurringTemplateInput(input);
     if (!validInput) return { ok: false };
     const templates = readRecurringTemplates();
@@ -886,19 +939,14 @@ export const dayStore = {
 
     const bundle = loadOrCreateDayBundle(dateIso);
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const defaults = readDayBoundaryDefaults();
-    const result = generateAndPersist(bundle, {
-      dayStartTimeHhmm: defaults.dayStartTimeHhmm,
-      dayEndTimeHhmm: defaults.dayEndTimeHhmm,
-    });
-    return { ok: true, recurring: bundle.dailyRecurring, result };
+    syncAndSave(bundle);
+    return { ok: true, recurring: bundle.dailyRecurring };
   },
 
   async promoteTaskToRecurringTemplate(
     dateIso: string,
     taskId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const task = bundle.tasks.find((t) => t.id === taskId);
     if (!task) return { ok: false };
@@ -929,15 +977,14 @@ export const dayStore = {
     bundle.tasks = bundle.tasks.filter((t) => t.id !== taskId);
     stripTimelineBlocksForTask(bundle, taskId);
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async promoteFixedEventToRecurringTemplate(
     dateIso: string,
     eventId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const ev = bundle.fixedEvents.find((e) => e.id === eventId);
     if (!ev || isImportedEvent(ev)) return { ok: false };
@@ -965,28 +1012,26 @@ export const dayStore = {
     bundle.fixedEvents = bundle.fixedEvents.filter((e) => e.id !== eventId);
     stripTimelineBlocksForEvent(bundle, eventId);
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async removeTaskById(
     dateIso: string,
     taskId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     if (!bundle.tasks.some((t) => t.id === taskId)) return { ok: false };
     bundle.tasks = bundle.tasks.filter((t) => t.id !== taskId);
     stripTimelineBlocksForTask(bundle, taskId);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async removeFixedEventById(
     dateIso: string,
     eventId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const event = bundle.fixedEvents.find((e) => e.id === eventId);
     if (!event) return { ok: false };
@@ -999,15 +1044,14 @@ export const dayStore = {
     }
     bundle.fixedEvents = bundle.fixedEvents.filter((e) => e.id !== eventId);
     stripTimelineBlocksForEvent(bundle, eventId);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async demoteRecurringTaskToOneOff(
     dateIso: string,
     dailyRecurringId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const item = bundle.dailyRecurring.find(
       (entry) => entry.id === dailyRecurringId && (entry.kind ?? "task") !== "calendar_event",
@@ -1028,17 +1072,23 @@ export const dayStore = {
     };
     const bumped = bundle.tasks.map((entry) => ({ ...entry, priorityRank: entry.priorityRank + 1 }));
     bundle.tasks = [newTask, ...bumped];
+    // The recurring item's pomodoros become the task's, where they already sit.
+    syncTimeline(bundle);
+    bundle.timeline = bundle.timeline.map((block) =>
+      block.sourceDailyRecurringId === item.id && isPomodoroBlock(block)
+        ? { ...block, sourceTaskId: newTask.id, sourceDailyRecurringId: null }
+        : block,
+    );
 
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async demoteRecurringCalendarToOneOff(
     dateIso: string,
     dailyRecurringId: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  ): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const item = bundle.dailyRecurring.find((entry) => entry.id === dailyRecurringId && entry.kind === "calendar_event");
     if (!item || !item.startTimeSnapshotHhmm || !item.endTimeSnapshotHhmm) return { ok: false };
@@ -1055,8 +1105,8 @@ export const dayStore = {
     });
 
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, bundle.dailyRecurring);
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
   async getEvents(dateIso: string): Promise<{ dayPlanId: string; events: FixedEvent[] }> {
@@ -1095,58 +1145,85 @@ export const dayStore = {
     writeDayBundle(bundle);
   },
 
-  async generatePlan(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+  /** Reconciles the day's timeline with its events and recurring items (see `syncTimeline`) and saves it. */
+  async syncDay(dateIso: string): Promise<void> {
+    syncAndSave(loadOrCreateDayBundle(dateIso));
+  },
+
+  /** Adds a task to the bottom of the list, off the calendar. */
+  async addTask(dateIso: string, input: TaskInput): Promise<{ ok: boolean; taskId?: string }> {
     const bundle = loadOrCreateDayBundle(dateIso);
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    const taskId = addTaskToBundle(bundle, input);
+    if (!taskId) return { ok: false };
+    syncAndSave(bundle);
+    return { ok: true, taskId };
   },
 
   /**
-   * Repacks planned blocks into the earliest free time around existing progress; unlike `resetAndGenerate`,
-   * never clears completions or the timer.
+   * Places the task's pomodoros that are not on the calendar yet, starting at `startTimeIso` with the spill
+   * rule. Pomodoros that would end after `dayEndTimeHhmm` stay off the calendar (`unplacedCount`).
    */
-  async regenerateTimeline(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+  async placeTask(
+    dateIso: string,
+    taskId: string,
+    startTimeIso: string,
+    dayEndTimeHhmm: string,
+  ): Promise<PlaceTaskResult> {
     const bundle = loadOrCreateDayBundle(dateIso);
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow), undefined, { reflow: true });
+    syncTimeline(bundle);
+    const result = placeTaskInBundle(bundle, taskId, new Date(startTimeIso).getTime(), dayEndTimeHhmm);
+    if (result.ok) writeDayBundle(bundle);
+    return result;
   },
 
   /**
-   * Prepends a task (priority 1) and regenerates the timeline with a preferred start for its first focus block.
+   * Takes the task's planned pomodoros (and their breaks) off the calendar; completed ones stay.
+   * The task stays in the list, and the timer resets if it was on a removed block.
    */
+  async unplaceTask(dateIso: string, taskId: string): Promise<{ ok: boolean }> {
+    const bundle = loadOrCreateDayBundle(dateIso);
+    if (!bundle.tasks.some((task) => task.id === taskId)) return { ok: false };
+    // Legacy breaks pick up the task id first, so they leave with their pomodoro.
+    syncTimeline(bundle);
+    const plannedFocus = bundle.timeline.filter(
+      (block) => block.sourceTaskId === taskId && block.blockType === "focus" && block.status === "planned",
+    );
+    const removedIds = new Set(plannedFocus.map((block) => block.id));
+    for (const block of bundle.timeline) {
+      if (
+        block.blockType === "break"
+        && block.sourceTaskId === taskId
+        && block.status === "planned"
+        && plannedFocus.some((focus) => startsAtEndOf(block, focus))
+      ) {
+        removedIds.add(block.id);
+      }
+    }
+    clearTimerIfActiveBlockInSet(bundle, removedIds);
+    bundle.timeline = bundle.timeline.filter((block) => !removedIds.has(block.id));
+    syncAndSave(bundle);
+    return { ok: true };
+  },
+
+  /** Adds a task to the bottom of the list and places it at `preferredStartHhmm` with the spill rule. */
   async appendTaskWithPreferredStart(
     dateIso: string,
     input: TaskInput,
     preferredStartHhmm: string,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; taskId?: string; result?: PlannerResult }> {
-    const title = typeof input.title === "string" ? input.title.trim() : "";
-    if (!title) return { ok: false };
+    dayEndTimeHhmm: string,
+  ): Promise<{ ok: boolean; taskId?: string }> {
     if (!HHMM_PATTERN.test(preferredStartHhmm)) return { ok: false };
     const bundle = loadOrCreateDayBundle(dateIso);
-    const taskId = newId();
-    const newTask: Task = {
-      id: taskId,
-      dayPlanId: bundle.id,
-      title,
-      notes: input.notes ?? null,
-      priorityRank: 1,
-      estimatedPomodoros: input.estimatedPomodoros ?? null,
-      status: "pending",
-    };
-    const bumped = bundle.tasks.map((task) => ({ ...task, priorityRank: task.priorityRank + 1 }));
-    bundle.tasks = [newTask, ...bumped];
-    const preferredIso = new Date(`${dateIso}T${preferredStartHhmm}:00`).toISOString();
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow), {
-      preferredFirstFocusStartIsoByTaskId: { [taskId]: preferredIso },
-    });
-    return { ok: true, taskId, result };
+    const taskId = addTaskToBundle(bundle, input);
+    if (!taskId) return { ok: false };
+    syncTimeline(bundle);
+    placeTaskInBundle(bundle, taskId, localMsOnDay(dateIso, preferredStartHhmm), dayEndTimeHhmm);
+    writeDayBundle(bundle);
+    return { ok: true, taskId };
   },
 
-  /** Appends one fixed event and regenerates the planned timeline. */
-  async appendFixedEventAndGeneratePlan(
-    dateIso: string,
-    input: EventInput,
-    plannerWindow: PlannerWindowInput,
-  ): Promise<{ ok: boolean; result?: PlannerResult }> {
+  /** Appends one fixed event and puts its block on the timeline; nothing else moves. */
+  async appendFixedEvent(dateIso: string, input: EventInput): Promise<{ ok: boolean }> {
     const title = input.title.trim();
     const startMs = new Date(input.startTimeIso).getTime();
     const endMs = new Date(input.endTimeIso).getTime();
@@ -1161,17 +1238,21 @@ export const dayStore = {
       startTimeIso: input.startTimeIso,
       endTimeIso: input.endTimeIso,
     });
-    const result = generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    return { ok: true, result };
+    syncAndSave(bundle);
+    return { ok: true };
   },
 
-  async resetAndGenerate(dateIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+  /**
+   * Starts the day over: every task goes back to the list, completions and the timer are cleared, and
+   * recurring items are laid out at their set time again. Events stay.
+   */
+  async resetDay(dateIso: string): Promise<void> {
     const bundle = loadOrCreateDayBundle(dateIso);
     bundle.timeline = [];
     bundle.tasks = bundle.tasks.map((task) => ({ ...task, status: "pending" }));
     bundle.dailyRecurring = bundle.dailyRecurring.map((item) => ({ ...item, isCompleted: false }));
     bundle.timerSession = emptyTimerSession(bundle.id);
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    syncAndSave(bundle);
   },
 
   async clearDay(dateIso: string): Promise<{
@@ -1190,7 +1271,7 @@ export const dayStore = {
     bundle.dailyRecurring = [];
     bundle.timerSession = emptyTimerSession(bundle.id);
     bundle.dailyRecurring = materializeRecurringForDay(bundle.id, []);
-    writeDayBundle(bundle);
+    syncAndSave(bundle);
     return {
       dayPlanId: bundle.id,
       tasks: bundle.tasks,
@@ -1229,7 +1310,7 @@ export const dayStore = {
       return block;
     });
 
-    if (target.sourceTaskId) {
+    if (target.sourceTaskId && target.blockType === "focus") {
       bundle.tasks = bundle.tasks.map((task) =>
         task.id === target.sourceTaskId ? { ...task, status: "completed" } : task,
       );
@@ -1271,7 +1352,7 @@ export const dayStore = {
       return block;
     });
 
-    if (target.sourceTaskId) {
+    if (target.sourceTaskId && target.blockType === "focus") {
       bundle.tasks = bundle.tasks.map((task) =>
         task.id === target.sourceTaskId ? { ...task, status: "pending" as const } : task,
       );
@@ -1332,7 +1413,7 @@ export const dayStore = {
         task.id === focusBlock.sourceTaskId ? { ...task, title: label } : task,
       );
       bundle.timeline = bundle.timeline.map((block) =>
-        block.sourceTaskId === focusBlock.sourceTaskId ? { ...block, label } : block,
+        block.sourceTaskId === focusBlock.sourceTaskId && block.blockType === "focus" ? { ...block, label } : block,
       );
     } else if (focusBlock.sourceDailyRecurringId) {
       const recurringId = focusBlock.sourceDailyRecurringId;
@@ -1448,7 +1529,7 @@ export const dayStore = {
   },
 
   /**
-   * Merges today's pieces into today's bundle and re-plans it (keeping finished work and the running timer).
+   * Merges today's pieces into today's bundle; only imported event blocks change, so placed tasks stay put.
    * Later days in the 7-day window are parked in `pending` so their bundles (and recurring items) are not
    * created before the day is opened. Pieces of calendars in `replacedCalendarKeys` replace earlier ones.
    */
@@ -1456,8 +1537,7 @@ export const dayStore = {
     todayIso: string,
     pieces: ImportInput[],
     replacedCalendarKeys: string[],
-    plannerWindow: PlannerWindowInput,
-  ): Promise<PlannerResult> {
+  ): Promise<void> {
     const replaced = new Set(replacedCalendarKeys);
     const piecesFor = (dateIso: string): ImportInput[] => pieces.filter((piece) => piece.dateIso === dateIso);
 
@@ -1477,33 +1557,25 @@ export const dayStore = {
 
     const bundle = loadOrCreateDayBundle(todayIso);
     mergeImportedIntoBundle(bundle, piecesFor(todayIso), replaced);
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    syncAndSave(bundle);
   },
 
-  /**
-   * Applies the pieces parked for `dateIso` by an earlier import, once. Regenerates only when the day
-   * already has a timeline; an empty timeline is generated by bootstrap anyway.
-   */
-  async applyPendingImport(dateIso: string, plannerWindow: PlannerWindowInput): Promise<{ applied: boolean }> {
+  /** Applies the pieces parked for `dateIso` by an earlier import, once. */
+  async applyPendingImport(dateIso: string): Promise<{ applied: boolean }> {
     const record = readCalendarImportRecord();
     const pieces = record.pending[dateIso];
     if (!pieces) return { applied: false };
 
     const bundle = loadOrCreateDayBundle(dateIso);
-    const hadTimeline = bundle.timeline.length > 0;
     mergeImportedIntoBundle(bundle, pieces, new Set(pieces.map((piece) => piece.calendarKey)));
     delete record.pending[dateIso];
     writeCalendarImportRecord(record);
-    if (hadTimeline) {
-      generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
-    } else {
-      writeDayBundle(bundle);
-    }
+    syncAndSave(bundle);
     return { applied: true };
   },
 
-  /** Drops every imported event from today, forgets deleted ones and pending days, then re-plans today. */
-  async removeImportedEvents(todayIso: string, plannerWindow: PlannerWindowInput): Promise<PlannerResult> {
+  /** Drops every imported event from today and forgets deleted ones and pending days. */
+  async removeImportedEvents(todayIso: string): Promise<void> {
     const bundle = loadOrCreateDayBundle(todayIso);
     for (const event of bundle.fixedEvents.filter(isImportedEvent)) {
       stripTimelineBlocksForEvent(bundle, event.id);
@@ -1512,7 +1584,7 @@ export const dayStore = {
     bundle.dismissedImportIds = [];
     const record = readCalendarImportRecord();
     writeCalendarImportRecord({ ...record, pending: {}, lastImportedAt: null });
-    return generateAndPersist(bundle, parsePlannerWindow(plannerWindow));
+    syncAndSave(bundle);
   },
 
   async getTimerSession(dateIso: string): Promise<{ dayPlanId: string; session: TimerSession }> {
@@ -1535,4 +1607,4 @@ export const dayStore = {
   },
 };
 
-export type { CalendarImportRecord, DayBundle, PlannerWindowInput };
+export type { CalendarImportRecord, DayBundle };

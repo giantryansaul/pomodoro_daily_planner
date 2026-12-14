@@ -45,8 +45,6 @@ function App() {
     recurring: planner.recurring,
     setRecurring: planner.setRecurring,
     setTimeline: planner.setTimeline,
-    setUnscheduledCount: planner.setUnscheduledCount,
-    dayStartTime: planner.dayStartTime,
     dayEndTime: planner.dayEndTime,
     timer,
     setTimer,
@@ -57,13 +55,10 @@ function App() {
   });
 
   const calendarImport = useCalendarImport({
-    dayStartTime: planner.dayStartTime,
-    dayEndTime: planner.dayEndTime,
     events: planner.events,
     setTimer,
     refreshEventsFromStore: planner.refreshEventsFromStore,
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
-    setUnscheduledCount: planner.setUnscheduledCount,
     clearTimelineEdit: timelineActions.clearTimelineEdit,
   });
 
@@ -126,11 +121,7 @@ function App() {
 
       <section className="execution">
           <div className="timeline panel">
-            {planner.unscheduledCount > 0 && <p className="warning">{planner.unscheduledCount} tasks could not be fully scheduled.</p>}
-            <ConflictBanner
-              conflicts={timelineConflicts}
-              onRegenerate={() => void planner.regenerateTimeline(setTimer, timelineActions.clearTimelineEdit)}
-            />
+            <ConflictBanner conflicts={timelineConflicts} />
             <DayCalendar
               timer={timer}
               view={{
