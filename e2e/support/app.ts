@@ -26,6 +26,8 @@ export async function openApp(page: Page, options: OpenAppOptions = {}): Promise
   // Start a minute early so the page has loaded before the clock is pinned at `at`.
   await page.clock.install({ time: new Date(at.getTime() - 60_000) });
   await page.goto("/");
+  // Fails fast, and clearly, if some other app is answering on the test port.
+  await expect(page).toHaveTitle("Pom Day");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.clock.pauseAt(at);
 }

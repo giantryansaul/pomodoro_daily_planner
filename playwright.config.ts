@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+// Not Vite's default preview port (4173): another project on the same machine may already be using that.
+const PORT = Number(process.env.E2E_PORT ?? 4783);
 const isCi = Boolean(process.env.CI);
 
 /**
@@ -41,7 +42,8 @@ export default defineConfig({
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !isCi,
+    // Never reuse a server: one left running would serve an old build and the tests would pass or fail against stale code.
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });
