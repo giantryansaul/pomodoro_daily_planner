@@ -179,6 +179,7 @@ function App() {
                 calendarNowLineStyle,
                 conflictItemIds,
                 importedEventIds,
+                dayEndTime: planner.dayEndTime,
               }}
               actions={{
                 ...timelineActions.dayCalendarActions,

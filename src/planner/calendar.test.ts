@@ -8,6 +8,7 @@ import {
   countTimelineConflicts,
   findTimelineConflicts,
   pointerToStartMs,
+  slotOffersAddTask,
 } from "./calendar";
 
 const DAY = "2026-11-28";
@@ -113,5 +114,16 @@ describe("pointerToStartMs", () => {
   it("pointerToStartMs returns null above and below the grid", () => {
     expect(pointerToStartMs(99, gridRect, bounds, DAY)).toBeNull();
     expect(pointerToStartMs(100 + 1201, gridRect, bounds, DAY)).toBeNull();
+  });
+});
+
+describe("slotOffersAddTask", () => {
+  it("offers Add task on slots that start before the day end", () => {
+    expect(slotOffersAddTask(18 * 60 + 30, "19:00")).toBe(true);
+  });
+
+  it("does not offer Add task on slots at or after the day end, where nothing could be placed", () => {
+    expect(slotOffersAddTask(19 * 60, "19:00")).toBe(false);
+    expect(slotOffersAddTask(19 * 60 + 30, "19:00")).toBe(false);
   });
 });

@@ -2,7 +2,7 @@ import type { ScheduleBlock as Block } from "../types";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
 import { blockEndMs, blockStartMs, blocksAreAdjacent, rangesOverlap } from "./blocks";
 import { roundToFiveMinutes } from "./placement";
-import { minutesFromDayStart } from "./time";
+import { minutesFromDayStart, parseHhmmToMinutes } from "./time";
 
 export type { CalendarBoundsRect, CalendarItem } from "./types";
 
@@ -168,6 +168,15 @@ export function calendarItemOverlapsSlice(item: CalendarItem, sliceStartMin: num
 export function isSliceFreeOfItems(sliceStartMin: number, items: CalendarItem[]): boolean {
   const sliceEndMin = sliceStartMin + 30;
   return !items.some((item) => calendarItemOverlapsSlice(item, sliceStartMin, sliceEndMin));
+}
+
+/**
+ * Whether the empty-slot popover offers "Add task" on the half-hour slot starting at `sliceStartMin`.
+ * Slots at or after the day end (the grid can stretch past it for a late event) cannot take a pomodoro,
+ * so only "Add event" is offered there.
+ */
+export function slotOffersAddTask(sliceStartMin: number, dayEndHhmm: string): boolean {
+  return sliceStartMin < parseHhmmToMinutes(dayEndHhmm);
 }
 
 /** Clamps the 30m clock slice to the visible grid window; used for band positioning. */

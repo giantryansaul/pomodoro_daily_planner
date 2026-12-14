@@ -12,6 +12,7 @@ import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
 import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
 import { blockClass, isNonPomodoroTimelineBlock } from "./blocks";
+import { slotOffersAddTask } from "./calendar";
 import { FOCUS_MINUTES } from "./placement";
 import { addMinutesIso, clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
 import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
@@ -32,6 +33,8 @@ export type DayCalendarView = {
   conflictItemIds?: ReadonlySet<string>;
   /** Fixed-event ids that came from a calendar file; their times are locked. */
   importedEventIds: ReadonlySet<string>;
+  /** The day end ("HH:MM"); empty slots at or after it offer only "Add event". */
+  dayEndTime: string;
 };
 
 export type DayCalendarEdit = {
@@ -86,7 +89,7 @@ export function DayCalendar({
   ghostNote,
   nextOpenSlot,
 }: DayCalendarProps) {
-  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
+  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds, dayEndTime } = view;
   const {
     editingTimelineBlockId,
     timelineEditDraft,
@@ -194,20 +197,22 @@ export function DayCalendar({
             >
               Add event
             </button>
-            <button
-              type="button"
-              className="calendar-slot-action-btn"
-              onClick={() => {
-                dismissEmptySlotPopover();
-                onOpenSlotAddTask({
-                  title: "",
-                  startHhmm: emptySlotPopover.startHhmm,
-                  estimatedPomodoros: 1,
-                });
-              }}
-            >
-              Add task
-            </button>
+            {slotOffersAddTask(emptySlotPopover.sliceStartMin, dayEndTime) && (
+              <button
+                type="button"
+                className="calendar-slot-action-btn"
+                onClick={() => {
+                  dismissEmptySlotPopover();
+                  onOpenSlotAddTask({
+                    title: "",
+                    startHhmm: emptySlotPopover.startHhmm,
+                    estimatedPomodoros: 1,
+                  });
+                }}
+              >
+                Add task
+              </button>
+            )}
           </div>
         )}
         {nextOpenSlot && (
