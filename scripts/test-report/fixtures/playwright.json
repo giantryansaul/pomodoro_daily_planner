@@ -1,0 +1,79 @@
+{
+  "config": { "rootDir": "/repo/e2e" },
+  "errors": [],
+  "stats": { "expected": 2, "skipped": 1, "unexpected": 1, "flaky": 1, "duration": 9000 },
+  "suites": [
+    {
+      "title": "timer.spec.ts",
+      "file": "timer.spec.ts",
+      "specs": [],
+      "suites": [
+        {
+          "title": "timer",
+          "file": "timer.spec.ts",
+          "specs": [
+            {
+              "title": "start runs the first unfinished block",
+              "file": "timer.spec.ts",
+              "tests": [
+                { "projectName": "app", "status": "expected", "annotations": [], "results": [{ "status": "passed", "duration": 800, "retry": 0, "errors": [] }] }
+              ]
+            },
+            {
+              "title": "the clock counts down",
+              "file": "timer.spec.ts",
+              "tests": [
+                {
+                  "projectName": "app",
+                  "status": "flaky",
+                  "annotations": [],
+                  "results": [
+                    { "status": "failed", "duration": 5000, "retry": 0, "errors": [{ "message": "first attempt timed out" }] },
+                    { "status": "passed", "duration": 700, "retry": 1, "errors": [] }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "labels it \"<task> 1 of N\"",
+              "file": "timer.spec.ts",
+              "tests": [
+                {
+                  "projectName": "app",
+                  "status": "unexpected",
+                  "annotations": [],
+                  "results": [
+                    { "status": "failed", "duration": 1500, "retry": 0, "errors": [{ "message": "\u001b[31mError: expected <b>24:00</b>\u001b[39m\n  at timer.spec.ts:20:5" }] },
+                    { "status": "failed", "duration": 1400, "retry": 1, "errors": [{ "message": "\u001b[31mError: expected <b>24:00</b> again\u001b[39m" }] }
+                  ]
+                }
+              ]
+            },
+            {
+              "title": "moves on when time runs out",
+              "file": "timer.spec.ts",
+              "tests": [
+                { "projectName": "app", "status": "skipped", "annotations": [{ "type": "fixme" }], "results": [{ "status": "skipped", "duration": 0, "retry": 0, "errors": [] }] }
+              ]
+            }
+          ],
+          "suites": []
+        }
+      ]
+    },
+    {
+      "title": "readme-screenshot.spec.ts",
+      "file": "readme-screenshot.spec.ts",
+      "specs": [
+        {
+          "title": "README screenshot (light)",
+          "file": "readme-screenshot.spec.ts",
+          "tests": [
+            { "projectName": "screenshot", "status": "expected", "annotations": [], "results": [{ "status": "passed", "duration": 6000, "retry": 0, "errors": [] }] }
+          ]
+        }
+      ],
+      "suites": []
+    }
+  ]
+}

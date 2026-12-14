@@ -1,0 +1,26 @@
+{
+  "numTotalTests": 5,
+  "numPassedTests": 3,
+  "numFailedTests": 1,
+  "numPendingTests": 1,
+  "success": false,
+  "testResults": [
+    {
+      "name": "/repo/src/planner.test.ts",
+      "status": "failed",
+      "assertionResults": [
+        { "ancestorTitles": ["planner"], "fullName": "planner schedules focus blocks in priority order", "title": "schedules focus blocks in priority order", "status": "passed", "duration": 4.4, "failureMessages": [] },
+        { "ancestorTitles": ["planner", "breaks"], "fullName": "planner breaks inserts a 5 minute break", "title": "inserts a 5 minute break", "status": "passed", "duration": 1.2, "failureMessages": [] },
+        { "ancestorTitles": ["planner", "breaks"], "fullName": "planner breaks never overlaps <fixed> events & more", "title": "never overlaps <fixed> events & more", "status": "failed", "duration": 9.9, "failureMessages": ["AssertionError: expected 2 to be 3\n    at /repo/src/planner.test.ts:42:17", "second message"] },
+        { "ancestorTitles": ["planner"], "fullName": "planner handles an empty task list", "title": "handles an empty task list", "status": "skipped", "failureMessages": [] }
+      ]
+    },
+    {
+      "name": "/repo/src/theme.test.ts",
+      "status": "passed",
+      "assertionResults": [
+        { "ancestorTitles": [], "fullName": "a saved theme wins", "title": "a saved theme wins", "status": "passed", "duration": 0.5, "failureMessages": [] }
+      ]
+    }
+  ]
+}

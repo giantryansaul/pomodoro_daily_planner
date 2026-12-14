@@ -15,7 +15,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test --project=app",
     "test:e2e:ui": "playwright test --project=app --ui",
-    "screenshot": "playwright test --project=screenshot"
+    "screenshot": "playwright test --project=screenshot",
+    "test:unit:json": "vitest run --reporter=default --reporter=json --outputFile=test-results/vitest.json",
+    "test:report": "npm run test:unit:json; playwright test; node scripts/build-test-report.mjs --out test-report --vitest test-results/vitest.json --playwright test-results/playwright.json --playwright-report playwright-report --screenshots test-results/screenshots"
   },
   "keywords": [
     "productivity",

@@ -33,7 +33,7 @@ coverage
 .superpowers/
 
 # Test output (Playwright, generated report)
-playwright-report/
-test-results/
-test-report/
-blob-report/
+/playwright-report/
+/test-results/
+/test-report/
+/blob-report/
