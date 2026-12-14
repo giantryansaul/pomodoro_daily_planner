@@ -215,7 +215,16 @@ export function DayCalendar({
             type="button"
             className={`calendar-next-slot${listDragActive ? " is-list-dragging" : ""}`}
             style={calendarSpanStyle(nextOpenSlot.startIso, nextOpenSlot.endIso, calendarBounds)}
-            onClick={nextOpenSlot.onPlace}
+            title={`Next open slot · ${nextOpenSlot.taskTitle}`}
+            onPointerMove={(event) => {
+              // The band is not an empty slot: keep the grid's hover handler from opening the add popover over it.
+              event.stopPropagation();
+              dismissEmptySlotPopover();
+            }}
+            onClick={() => {
+              dismissEmptySlotPopover();
+              nextOpenSlot.onPlace();
+            }}
           >
             {`Next open slot · ${nextOpenSlot.taskTitle}`}
           </button>

@@ -25,7 +25,7 @@ The day is one page: a task list, the calendar and the timer. The user plans and
    A task on the calendar can be moved, resized (events) or sent **Back to list**. The list shows `Not on calendar` or `n of m on calendar` for each task.
 3. **Run the day.** Start the timer on a block, complete blocks, and the timer follows the calendar.
 
-Recurring tasks with a set time are the only things that go on the calendar by themselves.
+Recurring tasks with a set time are the only tasks that go on the calendar by themselves.
 
 ## Functional requirements
 
