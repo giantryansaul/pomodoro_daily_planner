@@ -944,6 +944,21 @@ describe("dayStore completion, estimates and recurring edits move nothing", () =
     expect(await statusOf(taskId!)).toBe("completed");
   });
 
+  it("lowering the estimate keeps a task ticked off by hand completed", async () => {
+    // Estimate 3 with 1 of 3 on the calendar: +1 adds unplaced pomodoros and places nothing.
+    const taskId = await addAndPlace("Ticked", 1);
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, 1);
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, 1);
+    expect((await blocksOfTask(taskId)).filter((b) => b.blockType === "focus")).toHaveLength(1);
+    await dayStore.setTaskCompletion(DAY, taskId, true);
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1);
+
+    expect(await statusOf(taskId)).toBe("completed");
+    const { tasks } = await dayStore.getTasks(DAY);
+    expect(tasks.find((t) => t.id === taskId)?.estimatedPomodoros).toBe(2);
+  });
+
   it("a recurring +1 adds a pomodoro straight after its last one, past an event", async () => {
     await dayStore.syncDay(DAY);
     const { recurring } = await dayStore.getRecurring(DAY);

@@ -991,10 +991,15 @@ export const dayStore = {
     const keptIds = new Set(timeline.map((block) => block.id));
     clearTimerIfActiveBlockInSet(bundle, new Set(before.filter((block) => !keptIds.has(block.id)).map((block) => block.id)));
     bundle.timeline = timeline;
+    // Lowering the estimate never re-opens a finished task (it may have been ticked off by hand); raising it
+    // re-opens one whose pomodoros are all done.
+    const status = (entry: Task): Task["status"] => {
+      if (delta < 0 && entry.status === "completed") return "completed";
+      if (completed === 0) return entry.status;
+      return completed >= next ? "completed" : "pending";
+    };
     bundle.tasks = bundle.tasks.map((entry) =>
-      entry.id === taskId
-        ? { ...entry, estimatedPomodoros: next, status: completed === 0 ? entry.status : completed >= next ? "completed" : "pending" }
-        : entry,
+      entry.id === taskId ? { ...entry, estimatedPomodoros: next, status: status(entry) } : entry,
     );
     writeDayBundle(bundle);
     return { ok: true };
