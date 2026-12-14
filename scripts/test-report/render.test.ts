@@ -91,6 +91,26 @@ describe("renderHtml", () => {
     expect(html).toContain('src="screenshots/pomday-dark.png"');
   });
 
+  it("shows a file that failed to load, with its reason as text", () => {
+    const section = fromVitestJson(
+      {
+        success: false,
+        testResults: [{ name: "/repo/src/broken.test.ts", status: "failed", message: "Cannot find module '<x>'", assertionResults: [] }],
+      },
+      { rootDir: "/repo" },
+    );
+    const page = renderHtml({ meta, sections: [section] });
+    expect(page).toContain("src/broken.test.ts");
+    expect(page).toContain("Cannot find module &#39;&lt;x&gt;&#39;");
+    expect(page).toContain("Failed");
+    expect(page).toContain("1 failed");
+  });
+
+  it("writes very short durations as valid HTML", () => {
+    expect(html).toContain("&lt;1 ms");
+    expect(html).not.toContain("<1 ms");
+  });
+
   it("needs no JavaScript", () => {
     expect(html).not.toContain("<script");
   });
@@ -130,10 +150,37 @@ describe("renderMarkdown", () => {
     expect(markdown).toContain("| README screenshot |");
   });
 
-  it("lists each failed test once", () => {
-    expect(markdown).toContain("- `src/planner.test.ts` › never overlaps <fixed> events & more");
-    expect(markdown).toContain('- `e2e/timer.spec.ts` › labels it "<task> 1 of N"');
+  it("lists each failed test once, with its name as literal text", () => {
+    // In a code span GitHub shows <tags>, @mentions and #numbers as typed instead of acting on them.
+    expect(markdown).toContain("- `src/planner.test.ts` › `never overlaps <fixed> events & more`");
+    expect(markdown).toContain('- `e2e/timer.spec.ts` › `labels it "<task> 1 of N"`');
     expect(markdown.match(/^- `/gm)).toHaveLength(2);
+  });
+
+  it("keeps a backtick in a test name from ending the code span", () => {
+    const section = fromVitestJson(
+      {
+        testResults: [
+          {
+            name: "/repo/src/a.test.ts",
+            status: "failed",
+            assertionResults: [{ ancestorTitles: [], title: "calls `run` <!-- then hides", status: "failed", failureMessages: ["x"] }],
+          },
+        ],
+      },
+      { rootDir: "/repo" },
+    );
+    expect(renderMarkdown({ meta, sections: [section] })).toContain("- `src/a.test.ts` › `calls 'run' <!-- then hides`");
+  });
+
+  it("lists a file that failed outside its tests", () => {
+    const section = fromVitestJson(
+      { success: false, testResults: [{ name: "/repo/src/broken.test.ts", status: "failed", message: "Cannot find module", assertionResults: [] }] },
+      { rootDir: "/repo" },
+    );
+    const text = renderMarkdown({ meta, sections: [section] });
+    expect(text).toContain("Failed");
+    expect(text).toContain("- `src/broken.test.ts` did not run cleanly");
   });
 
   it("links to the full report when there is one", () => {

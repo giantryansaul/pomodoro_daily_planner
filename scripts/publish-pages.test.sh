@@ -80,11 +80,28 @@ check "racing publish pr/8 landed" content_is pr/8/index.html pr8
 check "racing publish pr/9 landed" content_is pr/9/index.html pr9
 check "branch is a single commit after the race" one_commit
 
+# --- run from a subfolder of the checkout, everything already published survives
+mkdir -p "$sandbox/checkout/sub/deeper"
+site pr-10 index.html=pr10
+check "put from a subfolder succeeds" bash -c "cd '$sandbox/checkout/sub/deeper' && bash '$script' put '$sandbox/pr-10' pr/10"
+check "the new folder is published" content_is pr/10/index.html pr10
+check "main/ survives a publish from a subfolder" content_is main/index.html main-v2
+check "other folders survive a publish from a subfolder" content_is pr/8/index.html pr8
+check "a relative source folder works from a subfolder" bash -c "mkdir -p '$sandbox/checkout/sub/out' && printf rel > '$sandbox/checkout/sub/out/index.html' && cd '$sandbox/checkout/sub' && bash '$script' put out pr/11 && [ \"\$(git --git-dir='$sandbox/remote.git' show gh-pages:pr/11/index.html)\" = rel ]"
+
+# --- an unreachable remote is an error, not "nothing to remove"
+check "remove fails when the remote cannot be reached" bash -c "! PUBLISH_PAGES_MAX_ATTEMPTS=1 PAGES_REMOTE='$sandbox/no-such-remote.git' bash '$script' remove pr/8"
+check "put fails when the remote cannot be reached" bash -c "! PUBLISH_PAGES_MAX_ATTEMPTS=1 PAGES_REMOTE='$sandbox/no-such-remote.git' bash '$script' put '$sandbox/pr-8' pr/8"
+check "a failed remove leaves the folder published" content_is pr/8/index.html pr8
+
 # --- bad input is refused
 check "refuses a destination outside the site" bash -c "! bash '$script' put '$sandbox/pr-8' ../escape"
 check "refuses an absolute destination" bash -c "! bash '$script' put '$sandbox/pr-8' /etc"
 check "refuses an empty destination" bash -c "! bash '$script' remove ''"
 check "refuses a source folder that does not exist" bash -c "! bash '$script' put '$sandbox/no-such-dir' main"
+check "refuses a destination with a trailing slash" bash -c "! bash '$script' put '$sandbox/pr-8' pr/"
+check "a refused trailing-slash put changed nothing" content_is pr/9/index.html pr9
+check "refuses a destination with an empty segment" bash -c "! bash '$script' put '$sandbox/pr-8' pr//8"
 check "refuses an unknown command" bash -c "! bash '$script' frobnicate main"
 
 # --- with no branch at all, remove is a no-op that creates nothing

@@ -9,6 +9,13 @@ on:
 permissions:
   contents: read
 
+# The same group as the pull request's CI run. A run still going when the pull request closes (its
+# report job starts just as the checks go green, which is when people merge) is stopped first, so it
+# cannot publish the report again after this workflow has removed it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   remove-report:
     # Forks never published a report (their token is read-only), so there is nothing to remove.
@@ -20,7 +27,7 @@ jobs:
     env:
       PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The pull request's own branch may already be deleted; the script lives on the default branch.
           ref: ${{ github.event.repository.default_branch }}

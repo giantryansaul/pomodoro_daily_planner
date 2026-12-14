@@ -6,7 +6,7 @@
  * @typedef {"passed" | "failed" | "skipped" | "flaky"} Status
  * @typedef {{ name: string, status: Status, durationMs: number, error?: string, note?: string }} TestEntry
  * @typedef {{ title: string, tests: TestEntry[] }} Group  title "" means the top level of the file
- * @typedef {{ file: string, groups: Group[] }} FileEntry
+ * @typedef {{ file: string, groups: Group[], error?: string }} FileEntry  error: the file failed outside any one test
  * @typedef {{ passed: number, failed: number, skipped: number, flaky: number, durationMs: number }} Totals
  * @typedef {{ kind: "unit" | "browser" | "screenshot", title: string, ran: boolean, files: FileEntry[], totals: Totals }} Section
  */
@@ -59,6 +59,8 @@ function addToGroup(fileEntry, groupTitle, test) {
 function totalsOf(files) {
   const totals = emptyTotals();
   for (const file of files) {
+    // A file that failed outside its tests (it would not load, or a setup hook threw) is one failure.
+    if (file.error !== undefined) totals.failed += 1;
     for (const group of file.groups) {
       for (const test of group.tests) {
         totals[test.status] += 1;
@@ -76,6 +78,9 @@ function relativeTo(rootDir, filePath) {
 }
 
 const VITEST_STATUS = { passed: "passed", failed: "failed" };
+
+/** Where a failure is shown when it belongs to the run as a whole, not to one file. */
+const WHOLE_RUN = "(test run)";
 
 /**
  * @param {unknown} json Parsed output of `vitest run --reporter=json`, or null when there is none.
@@ -99,11 +104,26 @@ export function fromVitestJson(json, options = {}) {
       if (status === "failed" && typeof firstFailure === "string") test.error = stripAnsi(firstFailure);
       addToGroup(fileEntry, asArray(assertion.ancestorTitles).map(String).join(GROUP_SEPARATOR), test);
     }
-    if (fileEntry.groups.length > 0) section.files.push(fileEntry);
+    // Vitest marks the file failed when it could not be loaded or a hook threw. No test is "failed" then
+    // (there are none, or they show as skipped), so without this the report would call a red run passed.
+    const hasFailedTest = fileEntry.groups.some((group) => group.tests.some((test) => test.status === "failed"));
+    if (fileResult.status === "failed" && !hasFailedTest) {
+      const message = typeof fileResult.message === "string" ? stripAnsi(fileResult.message).trim() : "";
+      fileEntry.error = message || "This file failed outside its tests (for example in a setup hook). See the workflow log.";
+    }
+    if (fileEntry.groups.length > 0 || fileEntry.error !== undefined) section.files.push(fileEntry);
   }
 
-  section.ran = section.files.length > 0;
   section.totals = totalsOf(section.files);
+  if (json.success === false && section.totals.failed === 0) {
+    section.files.push({
+      file: WHOLE_RUN,
+      groups: [],
+      error: "Vitest reported this run as failed, but recorded no failing test or file. See the workflow log.",
+    });
+    section.totals = totalsOf(section.files);
+  }
+  section.ran = section.files.length > 0;
   return section;
 }
 
@@ -173,6 +193,14 @@ export function fromPlaywrightJson(json) {
   if (isRecord(json)) {
     for (const fileSuite of asArray(json.suites)) {
       if (isRecord(fileSuite)) visit(fileSuite, String(fileSuite.file ?? fileSuite.title ?? "unknown file"), []);
+    }
+    // Errors outside any test (a spec file that would not load, a failing global setup) fail the browser tests.
+    const runErrors = asArray(json.errors)
+      .filter(isRecord)
+      .map((error) => (typeof error.message === "string" ? stripAnsi(error.message).trim() : ""))
+      .filter(Boolean);
+    if (runErrors.length > 0) {
+      sectionFor("app").files.push({ file: WHOLE_RUN, groups: [], error: runErrors.join("\n\n") });
     }
   }
 

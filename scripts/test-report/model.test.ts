@@ -119,6 +119,79 @@ describe("results that are missing or damaged", () => {
   });
 });
 
+describe("failures that are not a failed test", () => {
+  const loadFailure = {
+    success: false,
+    testResults: [
+      {
+        name: "/repo/src/broken.test.ts",
+        status: "failed",
+        message: "Cannot find module './does-not-exist' imported from '/repo/src/broken.test.ts'",
+        assertionResults: [],
+      },
+      {
+        name: "/repo/src/hook.test.ts",
+        status: "failed",
+        message: "",
+        assertionResults: [{ ancestorTitles: ["with a broken setup"], title: "would pass", status: "skipped", failureMessages: [] }],
+      },
+      {
+        name: "/repo/src/good.test.ts",
+        status: "passed",
+        message: "",
+        assertionResults: [{ ancestorTitles: [], title: "is fine", status: "passed", duration: 1, failureMessages: [] }],
+      },
+    ],
+  };
+  const section = fromVitestJson(loadFailure, { rootDir: "/repo" });
+
+  it("lists a test file that failed to load, with the reason", () => {
+    expect(section.files[0]).toEqual({
+      file: "src/broken.test.ts",
+      groups: [],
+      error: "Cannot find module './does-not-exist' imported from '/repo/src/broken.test.ts'",
+    });
+  });
+
+  it("marks a file whose setup failed, even though its tests only show as skipped", () => {
+    expect(section.files[1].file).toBe("src/hook.test.ts");
+    expect(section.files[1].error).toMatch(/outside its tests/);
+    expect(section.files[1].groups[0].tests[0].status).toBe("skipped");
+  });
+
+  it("counts each such file as a failure, so the run is failed", () => {
+    expect(section.totals).toMatchObject({ passed: 1, failed: 2, skipped: 1 });
+    expect(overall([section]).status).toBe("failed");
+  });
+
+  it("does not add a file-level failure on top of a failed test in the same file", () => {
+    const withFailedTest = fromVitestJson(fixture("vitest.json"), { rootDir: "/repo" });
+    expect(withFailedTest.files[0].error).toBeUndefined();
+    expect(withFailedTest.totals.failed).toBe(1);
+  });
+
+  it("never reports a run vitest calls failed as passed, even with no failure recorded", () => {
+    const odd = fromVitestJson({ success: false, testResults: loadFailure.testResults.slice(2) }, { rootDir: "/repo" });
+    expect(odd.totals.failed).toBe(1);
+    expect(odd.files.at(-1)).toMatchObject({ file: "(test run)", groups: [] });
+    expect(overall([odd]).status).toBe("failed");
+  });
+
+  it("shows errors playwright reports outside any test", () => {
+    const playwright = fixture("playwright.json") as Record<string, unknown>;
+    const sections = fromPlaywrightJson({ ...playwright, errors: [{ message: "\u001b[31mSyntaxError: bad spec file\u001b[39m" }] });
+    const browser = sections[0];
+    expect(browser.files.at(-1)).toEqual({ file: "(test run)", groups: [], error: "SyntaxError: bad spec file" });
+    expect(browser.totals.failed).toBe(2);
+  });
+
+  it("a playwright run with only a global error ran, and failed", () => {
+    const [browser] = fromPlaywrightJson({ suites: [], errors: [{ message: "Error: no tests found" }] });
+    expect(browser).toMatchObject({ kind: "browser", ran: true });
+    expect(browser.totals.failed).toBe(1);
+  });
+});
+
 describe("overall", () => {
   const vitest = fixture("vitest.json") as { testResults: unknown[] };
   const passingUnit = fromVitestJson({ testResults: [vitest.testResults[1]] }, { rootDir: "/repo" });

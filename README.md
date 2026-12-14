@@ -52,7 +52,7 @@ Every pull request and every change to `main` runs four checks in GitHub Actions
 A fifth job, `report`, turns the results into one static page listing every test that ran, and publishes it to GitHub Pages:
 
 - **Latest `main`:** <https://giantryansaul.github.io/pomodoro_daily_planner/>
-- **Pull requests:** each one gets a comment linking to its own report, updated on every push and removed when the pull request closes.
+- **Pull requests:** each one gets a comment linking to its own report, updated on every push. The report is taken down when the pull request closes.
 - Every run also attaches the report as a `test-report` artifact.
 
 The page links to Playwright's own report for step-by-step detail on any browser test. Tests shown as "skipped · known issue" are parked with `test.fixme`: they describe behaviour the app should have and does not yet.

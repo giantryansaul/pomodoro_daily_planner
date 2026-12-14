@@ -8,8 +8,9 @@
 #   PAGES_REMOTE           git remote name or URL to publish to (default: origin)
 #   PAGES_BRANCH           branch Pages serves (default: gh-pages)
 #   SEED_SCREENSHOTS_FROM  with put: a folder copied to /screenshots/ only if the site has no /screenshots/ yet
+#   PUBLISH_PAGES_MAX_ATTEMPTS  how many times to try before giving up (default: 6)
 #
-# Must be run inside a git checkout, whose credentials it uses. The checkout itself is not touched.
+# Must be run inside a git checkout (any folder of it), whose credentials it uses. The checkout itself is not touched.
 #
 # The branch never keeps history: every publish rewrites it as ONE commit, so old reports do not pile up
 # in the repository. Two publishes can finish at the same moment (two pull requests, or a pull request
@@ -18,7 +19,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -40,7 +41,7 @@ esac
 
 # The destination must be a plain relative path inside the site.
 case "$dest" in
-  "" | /* | . | .. | ../* | */.. | */../* | ./* | */./* | .git | .git/*)
+  "" | /* | */ | *//* | . | .. | ../* | */.. | */../* | ./* | */. | */./* | .git | .git/*)
     echo "publish-pages: refusing destination '$dest'" >&2
     exit 2
     ;;
@@ -54,6 +55,9 @@ if [ -n "$seed_screenshots" ]; then
 fi
 
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "publish-pages: run this inside a git checkout" >&2; exit 2; }
+# `git archive` only packs the folder it is run from, so from a subfolder it would silently publish a site
+# with everything else missing. Always work from the top of the checkout (the paths above are absolute by now).
+cd "$(git rev-parse --show-toplevel)"
 
 export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-github-actions[bot]}"
 export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
@@ -89,10 +93,17 @@ attempt() {
   rm -rf "$tree" "$workdir/index" || return 1
   mkdir -p "$tree" || return 1
 
-  # Where is the branch now? A failed fetch means it does not exist yet.
-  if git fetch --quiet --no-tags --depth=1 "$remote" "refs/heads/$branch" 2>/dev/null; then
+  # Where is the branch now? ls-remote exits 2 when the remote answers but has no such branch;
+  # anything else that is not success (network, permissions) is a real failure, never "no branch".
+  local listed=0
+  git ls-remote --exit-code --heads "$remote" "refs/heads/$branch" >/dev/null 2>"$workdir/ls-remote.err" || listed=$?
+  if [ "$listed" -eq 0 ]; then
+    git fetch --quiet --no-tags --depth=1 "$remote" "refs/heads/$branch" || return 1
     old="$(git rev-parse FETCH_HEAD)" || return 1
     git archive "$old" | tar -x -C "$tree" || return 1
+  elif [ "$listed" -ne 2 ]; then
+    cat "$workdir/ls-remote.err" >&2
+    return 1
   fi
 
   if [ "$command" = "remove" ]; then
@@ -119,7 +130,7 @@ attempt() {
   git push --quiet "$remote" "$new_commit:refs/heads/$branch" "--force-with-lease=refs/heads/$branch:$old" || return 1
 }
 
-max_attempts=6
+max_attempts="${PUBLISH_PAGES_MAX_ATTEMPTS:-6}"
 for try in $(seq 1 "$max_attempts"); do
   if attempt; then
     echo "publish-pages: $command $dest done"

@@ -51,7 +51,7 @@ function renderTest(test) {
   return `          <li class="test">
             <span class="status status-${test.status}"><span aria-hidden="true">${STATUS_MARK[test.status]}</span> ${escapeHtml(statusLabel(test))}</span>
             <span class="name">${escapeHtml(test.name)}</span>
-            <span class="duration">${test.status === "skipped" ? "" : formatDuration(test.durationMs)}</span>${error}
+            <span class="duration">${test.status === "skipped" ? "" : escapeHtml(formatDuration(test.durationMs))}</span>${error}
           </li>`;
 }
 
@@ -65,8 +65,14 @@ ${group.tests.map(renderTest).join("\n")}
 
 function renderFile(file) {
   const count = file.groups.reduce((sum, group) => sum + group.tests.length, 0);
+  const fileError =
+    file.error === undefined
+      ? ""
+      : `
+        <p class="status status-failed"><span aria-hidden="true">${STATUS_MARK.failed}</span> failed outside its tests</p>
+        <pre class="error">${escapeHtml(file.error)}</pre>`;
   return `      <section class="file">
-        <h3><code>${escapeHtml(file.file)}</code> <span class="count">${count} ${count === 1 ? "test" : "tests"}</span></h3>${file.groups.map(renderGroup).join("")}
+        <h3><code>${escapeHtml(file.file)}</code> <span class="count">${count} ${count === 1 ? "test" : "tests"}</span></h3>${fileError}${file.groups.map(renderGroup).join("")}
       </section>`;
 }
 
@@ -74,7 +80,7 @@ function renderSection(section, extra = "") {
   const body = section.ran
     ? section.files.map(renderFile).join("\n")
     : `      <p class="did-not-run">These tests did not run. Open the workflow run to see why.</p>`;
-  const summary = section.ran ? `${totalsText(section.totals)} · ${formatDuration(section.totals.durationMs)}` : "did not run";
+  const summary = section.ran ? `${totalsText(section.totals)} · ${escapeHtml(formatDuration(section.totals.durationMs))}` : "did not run";
   return `    <section class="suite" id="${section.kind}">
       <h2>${escapeHtml(section.title)} <span class="summary">${summary}</span></h2>
 ${extra}${body}
@@ -183,6 +189,14 @@ ${body}
 }
 
 /**
+ * Text from test names goes into GitHub comments, where raw text would be read as Markdown and HTML:
+ * `<tags>` vanish, `<!--` hides everything after it, `@name` pings a person. A code span shows it as typed.
+ */
+function codeSpan(text) {
+  return `\`${String(text).replaceAll("`", "'").replace(/\s+/g, " ")}\``;
+}
+
+/**
  * @param {{ meta: Meta, sections: Section[], reportUrl?: string }} input
  * @returns {string} Markdown for the Actions run summary and the pull request comment.
  */
@@ -203,11 +217,12 @@ export function renderMarkdown({ meta, sections, reportUrl }) {
   ];
 
   const failures = sections.flatMap((section) =>
-    section.files.flatMap((file) =>
-      file.groups.flatMap((group) =>
-        group.tests.filter((test) => test.status === "failed").map((test) => `- \`${file.file}\` › ${test.name}`),
+    section.files.flatMap((file) => [
+      ...(file.error === undefined ? [] : [`- ${codeSpan(file.file)} did not run cleanly`]),
+      ...file.groups.flatMap((group) =>
+        group.tests.filter((test) => test.status === "failed").map((test) => `- ${codeSpan(file.file)} › ${codeSpan(test.name)}`),
       ),
-    ),
+    ]),
   );
   if (failures.length > 0) lines.push("", "**Failed tests**", "", ...failures);
   if (reportUrl) lines.push("", `[Open the full test report](${reportUrl})`);
