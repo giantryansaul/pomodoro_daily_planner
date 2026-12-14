@@ -1636,6 +1636,38 @@ ol {
   z-index: 5;
 }
 
+/* Next open slot: a soft, dashed highlight; it sits under real blocks and ghosts and ignores a list drag. */
+.calendar-next-slot {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 0.65rem;
+  overflow: hidden;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--timeline-focus-ink);
+  background: color-mix(in srgb, var(--timeline-focus-bg) 45%, transparent);
+  border: 1.5px dashed var(--timeline-focus-border);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.calendar-next-slot:hover,
+.calendar-next-slot:focus-visible {
+  background: var(--timeline-focus-bg);
+}
+
+.calendar-next-slot.is-list-dragging {
+  pointer-events: none;
+}
+
 .calendar-ghost-note {
   position: absolute;
   right: 0.75rem;

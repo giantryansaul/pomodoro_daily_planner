@@ -5,6 +5,9 @@ import { ConflictBanner } from "./planner/ConflictBanner";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import { PLANNER_DATE_ISO } from "./planner/constants";
+import { nextOpenSlotBand } from "./planner/nextSlotBand";
+import { busyRangesFromTimeline, nextOpenSlot } from "./planner/placement";
+import { firstTaskWithRoom, focusBlockCountsByTaskId } from "./planner/taskPlacement";
 import { DayCalendar, type GhostPomodoro } from "./planner/DayCalendar";
 import { useListTaskDrag } from "./planner/dayCalendar/useListTaskDrag";
 import {
@@ -102,6 +105,26 @@ function App() {
     dayEndIso,
     onDrop: timelineActions.placeDraggedTask,
   });
+  const nextSlotProp = useMemo(() => {
+    const slot = nextOpenSlot({
+      nowMs: nowTick,
+      dayStartMs: new Date(isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayStartTime)).getTime(),
+      dayEndMs: new Date(dayEndIso).getTime(),
+      busy: busyRangesFromTimeline(planner.timeline),
+    });
+    const task = firstTaskWithRoom(planner.tasks, focusBlockCountsByTaskId(planner.timeline));
+    return nextOpenSlotBand(slot, task);
+  }, [dayEndIso, nowTick, planner.dayStartTime, planner.tasks, planner.timeline]);
+  const { placeDraggedTask } = timelineActions;
+  const nextOpenSlotForCalendar = useMemo(
+    () => nextSlotProp && {
+      startIso: nextSlotProp.startIso,
+      endIso: nextSlotProp.endIso,
+      taskTitle: nextSlotProp.taskTitle,
+      onPlace: () => void placeDraggedTask(nextSlotProp.taskId, nextSlotProp.startIso),
+    },
+    [nextSlotProp, placeDraggedTask],
+  );
   const ghostPomodoros = useMemo((): GhostPomodoro[] => {
     if (!listDrag?.preview) return [];
     return listDrag.preview.placed.map((pomodoro) => ({
@@ -166,6 +189,7 @@ function App() {
               listDragActive={listDrag != null}
               ghostPomodoros={ghostPomodoros}
               ghostNote={ghostNote}
+              nextOpenSlot={nextOpenSlotForCalendar}
             />
 
           </div>

@@ -71,6 +71,8 @@ export type DayCalendarProps = {
   ghostPomodoros: GhostPomodoro[];
   /** Shown while some of the dragged task's pomodoros would not fit before the day ends. */
   ghostNote: string | null;
+  /** Soft band over the next open slot; clicking it places the next unplaced task there. */
+  nextOpenSlot: { startIso: string; endIso: string; taskTitle: string; onPlace: () => void } | null;
 };
 
 export function DayCalendar({
@@ -82,6 +84,7 @@ export function DayCalendar({
   listDragActive,
   ghostPomodoros,
   ghostNote,
+  nextOpenSlot,
 }: DayCalendarProps) {
   const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
   const {
@@ -206,6 +209,16 @@ export function DayCalendar({
               Add task
             </button>
           </div>
+        )}
+        {nextOpenSlot && (
+          <button
+            type="button"
+            className={`calendar-next-slot${listDragActive ? " is-list-dragging" : ""}`}
+            style={calendarSpanStyle(nextOpenSlot.startIso, nextOpenSlot.endIso, calendarBounds)}
+            onClick={nextOpenSlot.onPlace}
+          >
+            {`Next open slot · ${nextOpenSlot.taskTitle}`}
+          </button>
         )}
         {calendarItems.map((item) => {
           const block = item.block;
