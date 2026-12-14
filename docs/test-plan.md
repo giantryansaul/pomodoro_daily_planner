@@ -55,7 +55,7 @@ There is currently no component-test runner configured. When component tests are
 ### 4) End-to-end smoke (manual)
 
 - A new day lists tasks off the calendar (`Not on calendar`); dragging one onto the calendar shows a preview, and dropping places it.
-- Adding a task from an empty slot places it there; a pomodoro that would overlap an event lands after the event.
+- Adding a task from an empty slot places it there; pomodoros that would overlap something on the calendar land after it.
 - The next-open-slot band sits in the first free 30 minutes after now, names the first unplaced task, and clicking it places that task. With every task placed there is no band.
 - Adding an event over a placed task leaves the task where it is and shows the clash.
 - **Back to list** takes a task's planned pomodoros off the calendar.

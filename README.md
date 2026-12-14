@@ -50,6 +50,6 @@ Clearing browser storage resets the app to first-run defaults.
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — product scope and rules
 - [docs/product-requirements.md](docs/product-requirements.md) — v1 behavior and acceptance
 - [docs/architecture.md](docs/architecture.md) — storage layout and module boundaries
-- [docs/planner-engine.md](docs/planner-engine.md) — scheduling algorithm
+- [docs/planner-engine.md](docs/planner-engine.md) — placement rule
 - [docs/milestones.md](docs/milestones.md) — delivery history
 - [docs/test-plan.md](docs/test-plan.md) — testing strategy

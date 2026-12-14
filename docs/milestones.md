@@ -193,7 +193,7 @@ This milestone is split into UI-focused sub-chunks:
 ### Scope
 
 - Tasks are listed with a pomodoro estimate and start off the calendar. The user places them: drag from the list with a live preview, add on an empty slot, or click the next open slot.
-- One placement rule (`src/planner/placement.ts`): pomodoros that would overlap an event land after it, on 5-minute marks, and not past the day end.
+- One placement rule (`src/planner/placement.ts`): pomodoros that would overlap something on the calendar land after it, on 5-minute marks, and not past the day end.
 - The list shows `Not on calendar` or `n of m on calendar`; **Back to list** takes a task's pomodoros off the calendar.
 - Nothing re-plans the day. `syncTimeline` only gives events and recurring items their blocks.
 

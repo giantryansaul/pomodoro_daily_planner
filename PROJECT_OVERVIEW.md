@@ -31,7 +31,7 @@ If you are making changes, start here and follow this order:
 - Daily recurring checklist with per-day completion.
 - Manual fixed-event input for schedule constraints.
 - Importing calendar events from an `.ics` file or Google Calendar export zip, chosen by hand in the Options menu.
-- Manual task placement with 25/5 pomodoros: drag from the list onto the calendar, add on an empty slot, or click the next open slot. Pomodoros that would overlap an event land after it; nothing is re-planned.
+- Manual task placement with 25/5 pomodoros: drag from the list onto the calendar, add on an empty slot, or click the next open slot. Pomodoros that would overlap something on the calendar land after it; nothing is re-planned.
 - Calendar timeline view with an active timer panel.
 - Moving pomodoros, or sending a task back to the list, to revise the day. Nothing recalculates the day.
 

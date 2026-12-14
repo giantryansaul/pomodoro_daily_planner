@@ -53,9 +53,11 @@ Recurring tasks with a set time are the only tasks that go on the calendar by th
 
 - A pomodoro is 25 minutes of focus plus a 5-minute break, 30 minutes in all, and needs 30 free minutes.
 - Drops, moves, resizes and the start of the next open slot sit on 5-minute marks.
-- Placing a task puts only the pomodoros that are not on the calendar yet. A pomodoro that would overlap an event lands after the event (see `docs/planner-engine.md`).
+- Placing a task puts only the pomodoros that are not on the calendar yet. Pomodoros that would overlap something on the calendar land after it (see `docs/planner-engine.md`).
 - Pomodoros that would end after the day end are not placed; the task keeps them in the list and the preview says how many won't fit.
 - The **next open slot** is the earliest gap of at least 30 free minutes from now (or the day start) to the day end. It is highlighted on the calendar with the title of the first task that still needs placing. With every task placed, there is no highlight.
+- From the keyboard, Enter or Space on a task's drag handle places the task at the next open slot; with no open slot it does nothing.
+- An empty slot at or after the day end (the calendar can run past it for a late event) offers only **Add event**.
 - No action other than the user's own drag, click-to-place, **Back to list** or delete changes where a task's pomodoros sit. Adding an event never moves a task; a clash is shown and left for the user to fix.
 - Timeline display order is chronological by timestamp, not insertion order.
 

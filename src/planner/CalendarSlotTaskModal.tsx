@@ -46,7 +46,7 @@ export function CalendarSlotTaskModal({ draft, onChange, onCancel, onSubmit }: C
             ))}
           </select>
         </label>
-        <p className="muted">Starts at {formatSelectTimePlanner(draft.startHhmm)}. Pomodoros that would overlap an event land after it.</p>
+        <p className="muted">Starts at {formatSelectTimePlanner(draft.startHhmm)}. Pomodoros that would overlap something on the calendar land after it.</p>
         <div className="calendar-slot-modal-actions">
           <button type="button" className="calendar-slot-modal-cancel" onClick={onCancel}>
             Cancel

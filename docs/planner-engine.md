@@ -7,7 +7,7 @@ The user places tasks on the calendar by hand. The planner has two jobs:
 - **The placement rule:** turn a start time, a pomodoro count and the calendar's busy time into pomodoro positions. Dropping or adding a task uses it.
 - **Keeping the timeline in step with the day (`syncTimeline`):** events and recurring items get their blocks. A task's pomodoros are never moved by it.
 
-Nothing re-plans the day. A task's pomodoros change only when the user places a task, moves a pomodoro, sends a task back to the list, or deletes it.
+Nothing re-plans the day. A task's pomodoros change only when the user places a task, moves a pomodoro, sends a task back to the list, lowers its estimate with −1 (which takes an unplaced pomodoro first, then the latest planned one and its break), or deletes it.
 
 ## The placement rule
 
@@ -41,7 +41,7 @@ Store methods that add, remove or change tasks, events or recurring items run it
 2. **Drop orphans:** remove planned focus and break blocks whose task or daily recurring item no longer exists, and planned breaks that have no focus block of the same source ending at their start. Completed blocks always stay: completed work leaves the calendar only through an explicit delete (`removeTaskById`, `deleteRecurringTemplate`, which strips the item's blocks itself) or a reset.
 3. **Fixed events:** each fixed event has exactly one `fixed_event` block. An existing block takes the event's title and times and keeps its status. A missing one is created. Blocks whose event is gone are removed.
 4. **Recurring calendar events:** each timed `calendar_event` daily item has one `recurring_event` block. An existing block is kept as it is. A missing one is created, unless the item is already completed. Blocks whose item is gone are removed.
-5. **Recurring tasks:** a daily item of kind `task` with a start time, not completed, and with **no** blocks on the timeline is laid out with the placement rule: start at the item's time, count is the item's estimate, busy time is the whole timeline, and there's no day end. Items are laid out in start-time order, so they slide past events and each other. "Has any blocks, completed or planned" is the laid-out test, so a laid-out item is never laid out again because something was added later.
+5. **Recurring tasks:** a daily item of kind `task` with a start time, not completed, and with **no** blocks on the timeline is laid out with the placement rule: start at the item's time, count is the item's estimate, busy time is the whole timeline, and there's no day end. Items are laid out in start-time order, so they slide past events and each other. "Has any blocks, completed or planned" is the laid-out test, so a laid-out item is never laid out again because something was added later. A laid-out item keeps its place, but its pomodoro count follows its estimate: missing pomodoros are added straight after its last block with the placement rule (no day end), and when it has too many, its latest planned pomodoros and their breaks are removed. Completed ones are never removed.
 6. **Task pomodoros:** never moved.
 7. **The timer:** if a block it removed was the timer's `activeBlockId`, the timer resets.
 
