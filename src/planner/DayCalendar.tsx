@@ -11,7 +11,7 @@ import {
 import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
 import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
-import { blockClass, isNonPomodoroTimelineBlock } from "./blocks";
+import { blockClass, calendarDeleteActionLabel, isNonPomodoroTimelineBlock, showsBackToList } from "./blocks";
 import { slotOffersAddTask } from "./calendar";
 import { FOCUS_MINUTES } from "./placement";
 import { addMinutesIso, clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
@@ -349,7 +349,7 @@ export function DayCalendar({
                               <Repeat size={16} aria-hidden="true" />
                             </IconActionButton>
                             )}
-                            {block.blockType === "focus" && block.sourceTaskId && !block.sourceDailyRecurringId && (
+                            {showsBackToList(block) && (
                               <IconActionButton
                                 className="calendar-icon-btn"
                                 ariaLabel="Back to list"
@@ -362,8 +362,8 @@ export function DayCalendar({
                             )}
                             <IconActionButton
                               className="calendar-icon-btn"
-                              ariaLabel="Remove from calendar"
-                              title="Remove from calendar"
+                              ariaLabel={calendarDeleteActionLabel(block)}
+                              title={calendarDeleteActionLabel(block)}
                               stopPointerPropagation
                               onPress={() => onRemoveCalendarBlock(block)}
                             >
