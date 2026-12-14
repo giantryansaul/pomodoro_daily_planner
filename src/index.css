@@ -45,6 +45,8 @@
   --timeline-calendar-bg: #ffedd5;
   --timeline-calendar-border: #fdba74;
   --timeline-calendar-ink: #7c2d12;
+  --timeline-imported-bg: #fef3c7;
+  --timeline-imported-border: #e0b84a;
 
   --timeline-recurring-bg: #e8eaff;
   --timeline-recurring-border: #a5b4fc;
@@ -105,6 +107,8 @@
   --timeline-calendar-bg: #4a2a1a;
   --timeline-calendar-border: #a85a34;
   --timeline-calendar-ink: #ffd9c2;
+  --timeline-imported-bg: #46381a;
+  --timeline-imported-border: #a88a3a;
 
   --timeline-recurring-bg: #25234d;
   --timeline-recurring-border: #4b47a3;
@@ -160,6 +164,8 @@
   --timeline-calendar-bg: #f6d9c0;
   --timeline-calendar-border: #dfa57c;
   --timeline-calendar-ink: #7a3a16;
+  --timeline-imported-bg: #f2e3b6;
+  --timeline-imported-border: #cfae5f;
 
   --timeline-recurring-bg: #e4e0ee;
   --timeline-recurring-border: #b3a9d1;
@@ -860,7 +866,8 @@ ol {
 }
 
 .calendar-block-event.calendar-block-imported {
-  border-left: 3px dashed var(--timeline-calendar-border);
+  background: var(--timeline-imported-bg);
+  border-color: var(--timeline-imported-border);
 }
 
 .calendar-block-recurring {
