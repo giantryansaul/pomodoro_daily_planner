@@ -130,7 +130,9 @@ export function useTimelineActions({
             if (entry.id === block.id) {
               return { ...entry, label: nextLabel, startTimeIso, endTimeIso: focusEndTimeIso };
             }
-            if (entry.blockType === "break" && blocksAreAdjacent(block, entry)) {
+            if (entry.blockType === "break" && blocksAreAdjacent(block, entry)
+              && entry.sourceTaskId === block.sourceTaskId
+              && entry.sourceDailyRecurringId === block.sourceDailyRecurringId) {
               return { ...entry, startTimeIso: focusEndTimeIso, endTimeIso: breakEndTimeIso };
             }
             if (block.sourceTaskId && entry.sourceTaskId === block.sourceTaskId && entry.blockType === "focus") {
@@ -309,7 +311,7 @@ export function useTimelineActions({
     setTimer(timerData.session);
   }, [refreshTasksFromStore, setTimeline, setTimer]);
 
-  const commitRecurringPomodorosCount = useCallback(async (item: RecurringItemTimed, count: number, regenerateTimeline: boolean): Promise<void> => {
+  const commitRecurringPomodorosCount = useCallback(async (item: RecurringItemTimed, count: number): Promise<void> => {
     const pomos = Math.min(MAX_POMODORO, Math.max(MIN_POMODORO, count));
     const startH = item.startTimeSnapshotHhmm ?? DEFAULT_RECURRING_START_TIME;
     const merged: RecurringItemTimed = {
@@ -327,16 +329,14 @@ export function useTimelineActions({
         estimatedPomodoros: pomos,
       },
     ]);
-    if (regenerateTimeline) {
-      await Promise.all([refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
-    }
+    await Promise.all([refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
   }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
-  const adjustRecurringPomodorosByDelta = useCallback(async (item: RecurringItemTimed, delta: number, regenerateTimeline: boolean): Promise<void> => {
+  const adjustRecurringPomodorosByDelta = useCallback(async (item: RecurringItemTimed, delta: number): Promise<void> => {
     const current = clampRecurringPomosForUi(item.estimatedPomodoros);
     const next = Math.min(MAX_POMODORO, Math.max(MIN_POMODORO, current + delta));
     if (next === current) return;
-    await commitRecurringPomodorosCount(item, next, regenerateTimeline);
+    await commitRecurringPomodorosCount(item, next);
   }, [commitRecurringPomodorosCount]);
 
   const setTimelineRecurringCompletion = useCallback(async (dailyRecurringRowId: string, completed: boolean): Promise<void> => {
@@ -395,7 +395,7 @@ export function useTimelineActions({
     onPromoteAdhocTaskToRecurring: (serverId) => { void promoteAdhocTaskToRecurring(serverId); },
     onRemoveAdhocTask: (serverId) => { void removeAdhocTask(serverId); },
     onSetTimelineTaskCompletion: (serverId, completed) => { void setTimelineTaskCompletion(serverId, completed); },
-    onAdjustRecurringPomodorosByDelta: (item, delta, regenerateTimeline) => { void adjustRecurringPomodorosByDelta(item, delta, regenerateTimeline); },
+    onAdjustRecurringPomodorosByDelta: (item, delta) => { void adjustRecurringPomodorosByDelta(item, delta); },
     onDemoteRecurringTaskRow: (id) => { void demoteRecurringTaskRow(id); },
     onDeleteRecurringTemplateForItem: (templateId, title) => { void deleteRecurringTemplateForItem(templateId, title); },
     onSetTimelineRecurringCompletion: (dailyRecurringRowId, completed) => { void setTimelineRecurringCompletion(dailyRecurringRowId, completed); },

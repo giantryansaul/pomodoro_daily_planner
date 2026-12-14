@@ -45,7 +45,7 @@ export type TimerColumnTaskActions = {
   onPromoteAdhocTaskToRecurring: (serverId: string) => void;
   onRemoveAdhocTask: (serverId: string) => void;
   onSetTimelineTaskCompletion: (serverId: string, completed: boolean) => void;
-  onAdjustRecurringPomodorosByDelta: (item: RecurringItemTimed, delta: number, regenerateTimeline: boolean) => void;
+  onAdjustRecurringPomodorosByDelta: (item: RecurringItemTimed, delta: number) => void;
   onDemoteRecurringTaskRow: (id: string) => void;
   onDeleteRecurringTemplateForItem: (templateId: string, title: string) => void;
   onSetTimelineRecurringCompletion: (dailyRecurringRowId: string, completed: boolean) => void;
@@ -199,8 +199,8 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                     <PomodoroAdjustButtons
                       disableAdd={pomos >= MAX_POMODORO}
                       disableRemove={pomos <= MIN_POMODORO}
-                      onAdd={() => onAdjustRecurringPomodorosByDelta(item, 1, true)}
-                      onRemove={() => onAdjustRecurringPomodorosByDelta(item, -1, true)}
+                      onAdd={() => onAdjustRecurringPomodorosByDelta(item, 1)}
+                      onRemove={() => onAdjustRecurringPomodorosByDelta(item, -1)}
                     />
                   </div>
                   <RowIconButtons

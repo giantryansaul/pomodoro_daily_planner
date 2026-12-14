@@ -443,22 +443,54 @@ function syncRecurringEventBlocks(bundle: DayBundle, timeline: ScheduleBlock[]):
   return [...kept, ...missing];
 }
 
+/** Removes the latest `count` planned pomodoros of one source, each with its break. Returns the new timeline. */
+function removeLatestPlannedPomodoros(
+  timeline: ScheduleBlock[],
+  source: Pick<ScheduleBlock, "sourceTaskId" | "sourceDailyRecurringId">,
+  count: number,
+): ScheduleBlock[] {
+  if (count <= 0) return timeline;
+  const doomedFocus = timeline
+    .filter((block) => block.blockType === "focus" && block.status === "planned" && sameSource(block, source as ScheduleBlock))
+    .sort((a, b) => new Date(b.startTimeIso).getTime() - new Date(a.startTimeIso).getTime())
+    .slice(0, count);
+  const doomedIds = new Set(doomedFocus.map((block) => block.id));
+  for (const focus of doomedFocus) {
+    const brk = timeline.find(
+      (block) => block.blockType === "break" && sameSource(block, focus) && startsAtEndOf(block, focus),
+    );
+    if (brk) doomedIds.add(brk.id);
+  }
+  return timeline.filter((block) => !doomedIds.has(block.id));
+}
+
 /**
  * Lays out each recurring task that has none of its blocks on the timeline yet, at its set time,
- * sliding past anything already there. Items that are laid out are never moved again.
+ * sliding past anything already there. A task that is already laid out stays where it is; only its
+ * pomodoro count follows the estimate: missing ones go straight after its last block and the latest
+ * planned ones are removed when there are too many.
  */
 function layOutRecurringTasks(bundle: DayBundle, timeline: ScheduleBlock[]): ScheduleBlock[] {
-  const laidOut = new Set(timeline.map((block) => block.sourceDailyRecurringId).filter(Boolean));
-  const pending = bundle.dailyRecurring
-    .filter((item) => item.kind !== "calendar_event" && item.startTimeSnapshotHhmm && !item.isCompleted && !laidOut.has(item.id))
+  const items = bundle.dailyRecurring
+    .filter((item) => item.kind !== "calendar_event" && item.startTimeSnapshotHhmm && !item.isCompleted)
     .sort((a, b) => a.startTimeSnapshotHhmm!.localeCompare(b.startTimeSnapshotHhmm!) || a.sortOrder - b.sortOrder);
   let next = timeline;
-  for (const item of pending) {
-    const startMs = localMsOnDay(bundle.dateIso, item.startTimeSnapshotHhmm!);
+  for (const item of items) {
+    const estimate = clampRecurringPomodoros(item.estimatedPomodoros ?? 1);
+    const own = next.filter((block) => block.sourceDailyRecurringId === item.id);
+    const have = own.filter((block) => block.blockType === "focus").length;
+    if (have > estimate) {
+      next = removeLatestPlannedPomodoros(next, { sourceTaskId: null, sourceDailyRecurringId: item.id }, have - estimate);
+      continue;
+    }
+    if (have === estimate && own.length > 0) continue;
+    const startMs = own.length > 0
+      ? Math.max(...own.map((block) => new Date(block.endTimeIso).getTime()))
+      : localMsOnDay(bundle.dateIso, item.startTimeSnapshotHhmm!);
     if (Number.isNaN(startMs)) continue;
     const { placed } = placePomodoros({
       startMs,
-      count: clampRecurringPomodoros(item.estimatedPomodoros ?? 1),
+      count: estimate - have,
       busy: busyRangesFromTimeline(next),
       dayEndMs: Number.POSITIVE_INFINITY,
     });
@@ -639,6 +671,17 @@ function stripTimelineBlocksForTask(bundle: DayBundle, taskId: string): void {
   bundle.timeline = bundle.timeline.filter((b) => b.sourceTaskId !== taskId);
 }
 
+/** Removes a recurring task's planned pomodoros and breaks so it is laid out again; completed ones stay. */
+function stripPlannedPomodorosForRecurring(bundle: DayBundle, recurringId: string): void {
+  const ids = new Set(
+    bundle.timeline
+      .filter((b) => b.sourceDailyRecurringId === recurringId && isPomodoroBlock(b) && b.status === "planned")
+      .map((b) => b.id),
+  );
+  clearTimerIfActiveBlockInSet(bundle, ids);
+  bundle.timeline = bundle.timeline.filter((b) => !ids.has(b.id));
+}
+
 function stripTimelineBlocksForEvent(bundle: DayBundle, eventId: string): void {
   const ids = new Set(bundle.timeline.filter((b) => b.sourceEventId === eventId).map((b) => b.id));
   clearTimerIfActiveBlockInSet(bundle, ids);
@@ -668,6 +711,14 @@ function applyRecurringUpdates(bundle: DayBundle, updates: RecurringUpdate[]): v
     bundle.dailyRecurring = bundle.dailyRecurring.map((item) => {
       const update = updatesById.get(item.id);
       if (!update) return item;
+
+      if (
+        item.kind === "task"
+        && typeof update.startTimeHhmm === "string"
+        && update.startTimeHhmm !== item.startTimeSnapshotHhmm
+      ) {
+        stripPlannedPomodorosForRecurring(bundle, item.id);
+      }
 
       const nextTitleSnapshot = update.titleSnapshot ?? item.titleSnapshot;
       const nextStartTime = update.startTimeHhmm ?? item.startTimeSnapshotHhmm;
@@ -897,7 +948,10 @@ export const dayStore = {
     return { ok: true };
   },
 
-  /** Changes the estimate only; the task's pomodoros on the calendar stay as they are. */
+  /**
+   * Changes the estimate. Lowering it below the number of placed pomodoros removes the latest planned one
+   * (with its break); it never goes below the number already completed.
+   */
   async adjustTaskEstimatedPomodoros(dateIso: string, taskId: string, delta: number): Promise<{ ok: boolean }> {
     const bundle = loadOrCreateDayBundle(dateIso);
     const task = bundle.tasks.find((entry) => entry.id === taskId);
@@ -909,8 +963,23 @@ export const dayStore = {
       return { ok: true };
     }
 
+    const focusBlocks = bundle.timeline.filter((block) => block.blockType === "focus" && block.sourceTaskId === taskId);
+    const completed = focusBlocks.filter((block) => block.status === "completed").length;
+    if (next < completed) return { ok: false };
+
+    const before = bundle.timeline;
+    const timeline = removeLatestPlannedPomodoros(
+      before,
+      { sourceTaskId: taskId, sourceDailyRecurringId: null },
+      focusBlocks.length - next,
+    );
+    const keptIds = new Set(timeline.map((block) => block.id));
+    clearTimerIfActiveBlockInSet(bundle, new Set(before.filter((block) => !keptIds.has(block.id)).map((block) => block.id)));
+    bundle.timeline = timeline;
     bundle.tasks = bundle.tasks.map((entry) =>
-      entry.id === taskId ? { ...entry, estimatedPomodoros: next } : entry,
+      entry.id === taskId
+        ? { ...entry, estimatedPomodoros: next, status: completed >= next ? "completed" : entry.status }
+        : entry,
     );
     writeDayBundle(bundle);
     return { ok: true };
@@ -1311,8 +1380,13 @@ export const dayStore = {
     });
 
     if (target.sourceTaskId && target.blockType === "focus") {
+      const completedFocus = bundle.timeline.filter(
+        (block) => block.sourceTaskId === target.sourceTaskId && block.blockType === "focus" && block.status === "completed",
+      ).length;
       bundle.tasks = bundle.tasks.map((task) =>
-        task.id === target.sourceTaskId ? { ...task, status: "completed" } : task,
+        task.id === target.sourceTaskId && completedFocus >= Math.max(1, task.estimatedPomodoros ?? 1)
+          ? { ...task, status: "completed" }
+          : task,
       );
     }
 
@@ -1395,7 +1469,9 @@ export const dayStore = {
 
     const previousFocusEnd = focusBlock.endTimeIso;
     const breakBlock = bundle.timeline
-      .filter((block) => block.blockType === "break" && block.startTimeIso === previousFocusEnd)
+      .filter(
+        (block) => block.blockType === "break" && block.startTimeIso === previousFocusEnd && sameSource(block, focusBlock),
+      )
       .sort((a, b) => a.sequenceIndex - b.sequenceIndex)[0];
 
     bundle.timeline = bundle.timeline.map((block) => {

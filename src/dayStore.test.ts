@@ -769,3 +769,159 @@ describe("dayStore calendar import", () => {
     });
   });
 });
+
+describe("dayStore completion, estimates and recurring edits move nothing", () => {
+  beforeEach(() => storage.clear());
+
+  const statusOf = async (taskId: string) => (await dayStore.getTasks(DAY)).tasks.find((t) => t.id === taskId)?.status;
+
+  it("finishing one pomodoro of three leaves the task pending", async () => {
+    const taskId = await addAndPlace("Deep work", 3);
+    const [focus] = await blocksOfTask(taskId);
+
+    await dayStore.markBlockCompleted(DAY, focus!.id);
+
+    expect(await statusOf(taskId)).toBe("pending");
+  });
+
+  it("finishing the last pomodoro completes the task", async () => {
+    const taskId = await addAndPlace("Deep work", 2);
+    const focus = (await blocksOfTask(taskId)).filter((b) => b.blockType === "focus");
+
+    await dayStore.markBlockCompleted(DAY, focus[0]!.id);
+    await dayStore.markBlockCompleted(DAY, focus[1]!.id);
+
+    expect(await statusOf(taskId)).toBe("completed");
+  });
+
+  it("undoing a pomodoro makes the task pending again", async () => {
+    const taskId = await addAndPlace("Deep work", 1);
+    const [focus] = await blocksOfTask(taskId);
+    await dayStore.markBlockCompleted(DAY, focus!.id);
+
+    await dayStore.revertBlockCompletion(DAY, focus!.id);
+
+    expect(await statusOf(taskId)).toBe("pending");
+  });
+
+  it("increment adds an unplaced pomodoro and changes no block", async () => {
+    const taskId = await addAndPlace("Deep work", 2);
+    const before = JSON.stringify((await dayStore.getTimeline(DAY)).blocks);
+
+    expect(await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, 1)).toEqual({ ok: true });
+
+    expect(JSON.stringify((await dayStore.getTimeline(DAY)).blocks)).toBe(before);
+    expect((await dayStore.getTasks(DAY)).tasks[0]!.estimatedPomodoros).toBe(3);
+  });
+
+  it("decrement takes away an unplaced pomodoro first", async () => {
+    const taskId = await addAndPlace("Deep work", 3, "09:00", "10:00");
+    expect((await blocksOfTask(taskId)).filter((b) => b.blockType === "focus")).toHaveLength(2);
+    const before = JSON.stringify((await dayStore.getTimeline(DAY)).blocks);
+
+    expect(await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1)).toEqual({ ok: true });
+
+    expect((await dayStore.getTasks(DAY)).tasks[0]!.estimatedPomodoros).toBe(2);
+    expect(JSON.stringify((await dayStore.getTimeline(DAY)).blocks)).toBe(before);
+  });
+
+  it("decrement removes the latest planned pomodoro when all are placed", async () => {
+    const taskId = await addAndPlace("Deep work", 3);
+    const blocks = await blocksOfTask(taskId);
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1);
+
+    const left = await blocksOfTask(taskId);
+    expect(left.map((b) => b.id)).toEqual(blocks.slice(0, 4).map((b) => b.id));
+    expect((await dayStore.getTasks(DAY)).tasks[0]!.estimatedPomodoros).toBe(2);
+  });
+
+  it("decrement resets the timer on the removed pomodoro", async () => {
+    const taskId = await addAndPlace("Deep work", 2);
+    const focus = (await blocksOfTask(taskId)).filter((b) => b.blockType === "focus");
+    await dayStore.upsertTimerSession(DAY, { activeBlockId: focus[1]!.id, state: "running", elapsedSeconds: 30 });
+
+    await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1);
+
+    const { session } = await dayStore.getTimerSession(DAY);
+    expect(session).toMatchObject({ activeBlockId: null, state: "idle", elapsedSeconds: 0 });
+  });
+
+  it("decrement never goes below the completed count", async () => {
+    const taskId = await addAndPlace("Deep work", 3);
+    const focus = (await blocksOfTask(taskId)).filter((b) => b.blockType === "focus");
+    await dayStore.markBlockCompleted(DAY, focus[0]!.id);
+    await dayStore.markBlockCompleted(DAY, focus[1]!.id);
+
+    expect(await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1)).toEqual({ ok: true });
+    const before = JSON.stringify((await dayStore.getTimeline(DAY)).blocks);
+    expect(await dayStore.adjustTaskEstimatedPomodoros(DAY, taskId, -1)).toEqual({ ok: false });
+
+    expect((await dayStore.getTasks(DAY)).tasks[0]!.estimatedPomodoros).toBe(2);
+    expect(JSON.stringify((await dayStore.getTimeline(DAY)).blocks)).toBe(before);
+    expect(await statusOf(taskId)).toBe("completed");
+  });
+
+  it("a recurring +1 adds a pomodoro straight after its last one, past an event", async () => {
+    await dayStore.syncDay(DAY);
+    const { recurring } = await dayStore.getRecurring(DAY);
+    const exercise = recurring.find((r) => r.titleSnapshot === "Exercise")!;
+    expect(await focusStartsFor("Exercise")).toEqual(["12:00"]);
+
+    await dayStore.updateRecurring(DAY, [{ id: exercise.id, isCompleted: false, estimatedPomodoros: 2 }]);
+
+    expect(await focusStartsFor("Exercise")).toEqual(["12:00", "13:00"]);
+
+    await dayStore.updateRecurring(DAY, [{ id: exercise.id, isCompleted: false, estimatedPomodoros: 1 }]);
+
+    expect(await focusStartsFor("Exercise")).toEqual(["12:00"]);
+  });
+
+  it("changing a recurring time keeps completed pomodoros", async () => {
+    await dayStore.syncDay(DAY);
+    const { recurring } = await dayStore.getRecurring(DAY);
+    const exercise = recurring.find((r) => r.titleSnapshot === "Exercise")!;
+    const [focus] = await focusBlocksFor("Exercise");
+    await dayStore.markBlockCompleted(DAY, focus!.id);
+
+    await dayStore.updateRecurring(DAY, [{ id: exercise.id, isCompleted: true, startTimeHhmm: "15:00" }]);
+
+    const after = await focusBlocksFor("Exercise");
+    expect(after.map((b) => [b.id, b.status, hhmm(b.startTimeIso)])).toEqual([[focus!.id, "completed", "12:00"]]);
+  });
+
+  it("changing a recurring time lays its planned pomodoros out at the new time", async () => {
+    await dayStore.syncDay(DAY);
+    const { recurring } = await dayStore.getRecurring(DAY);
+    const exercise = recurring.find((r) => r.titleSnapshot === "Exercise")!;
+
+    await dayStore.updateRecurring(DAY, [{ id: exercise.id, isCompleted: false, startTimeHhmm: "15:00" }]);
+
+    expect(await focusStartsFor("Exercise")).toEqual(["15:00"]);
+  });
+
+  it("moving a pomodoro takes only its own break when another task's pomodoro ends at the same time", async () => {
+    const a = await addAndPlace("Task A", 1, "09:00");
+    const b = await addAndPlace("Task B", 1, "09:00");
+    const [aFocus, aBreak] = await blocksOfTask(a);
+    const [bFocus] = await blocksOfTask(b);
+    // Drag B's pomodoro onto A's, so both end at 09:25 with their breaks starting together.
+    await dayStore.updateFocusSession(DAY, bFocus!.id, {
+      label: "Task B",
+      startTimeIso: aFocus!.startTimeIso,
+      focusEndTimeIso: aFocus!.endTimeIso,
+      breakEndTimeIso: aBreak!.endTimeIso,
+    });
+
+    await dayStore.updateFocusSession(DAY, bFocus!.id, {
+      label: "Task B",
+      startTimeIso: aFocus!.startTimeIso,
+      focusEndTimeIso: aFocus!.endTimeIso,
+      breakEndTimeIso: isoAt("09:40"),
+    });
+
+    expect((await blocksOfTask(a)).find((x) => x.blockType === "break")).toEqual(aBreak);
+    const bBreak = (await blocksOfTask(b)).find((x) => x.blockType === "break")!;
+    expect(hhmm(bBreak.endTimeIso)).toBe("09:40");
+  });
+});
