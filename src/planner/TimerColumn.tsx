@@ -155,29 +155,29 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
               .map((task) => {
                 const pomos = task.estimatedPomodoros ?? 1;
                 const placement = taskPlacementStatus(task, focusCounts.get(task.serverId as string) ?? 0);
-                const label = placementLabel(placement);
+                const markerLabel = placementLabel(placement);
                 const canDrag = placement.state === "not_placed" || placement.state === "partial";
                 return (
                   <li key={task.serverId} className={`timeline-task-list-row is-${placement.state.replace("_", "-")}`}>
                     <div className="timeline-task-list-main">
                       <div className="task-title-line">
-                      {canDrag && (
-                        <span className="task-drag-handle" aria-label="Drag to calendar">
-                          <GripVertical size={14} aria-hidden="true" />
+                        {canDrag && (
+                          <span className="task-drag-handle" aria-label="Drag to calendar">
+                            <GripVertical size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                        <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
+                          {task.title}
                         </span>
-                      )}
-                      <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
-                        {task.title}
-                      </span>
-                      {label && (
+                      </div>
+                      {markerLabel && (
                         <span className={`task-placement-marker is-${placement.state.replace("_", "-")}`}>
                           {placement.state === "partial"
                             ? <CircleDot size={12} aria-hidden="true" />
                             : <Circle size={12} aria-hidden="true" />}
-                          {label}
+                          {markerLabel}
                         </span>
                       )}
-                      </div>
                       <PomodoroAdjustButtons
                         disableAdd={pomos >= MAX_POMODORO}
                         disableRemove={pomos <= MIN_POMODORO}
