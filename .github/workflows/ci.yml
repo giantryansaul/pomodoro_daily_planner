@@ -131,7 +131,8 @@ jobs:
           path: artifacts/e2e
       - name: Build the report
         env:
-          REPORT_REF_LABEL: ${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'main' }}
+          # Quoted on purpose: in YAML an unquoted " #" starts a comment and would cut this value short.
+          REPORT_REF_LABEL: "${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'main' }}"
           REPORT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           REPORT_COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha || github.sha }}
           REPORT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
