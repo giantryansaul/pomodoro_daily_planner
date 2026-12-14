@@ -19,7 +19,7 @@ import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, timeInputFromIso
 import type { DayCalendarActions, DayCalendarEdit } from "../planner/DayCalendar";
 import type { TimerColumnTaskActions } from "../planner/TimerColumn";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
-import { movedStartIso } from "../planner/calendarItemLayout";
+import { itemSpanMinutes, movedStartIso } from "../planner/calendarItemLayout";
 
 export type UseTimelineActionsArgs = {
   orderedTimeline: Block[];
@@ -166,7 +166,7 @@ export function useTimelineActions({
   const commitCalendarMove = useCallback(async (item: CalendarItem, deltaMinutes: number): Promise<void> => {
     if (deltaMinutes === 0) return;
     const block = item.block;
-    const startTimeIso = movedStartIso(block.startTimeIso, deltaMinutes);
+    const startTimeIso = movedStartIso(block.startTimeIso, deltaMinutes, itemSpanMinutes(item));
 
     if (item.kind === "focus-session") {
       const actualBreakEnd = item.breakBlock ? addMinutesIso(addMinutesIso(startTimeIso, 25), 5) : addMinutesIso(startTimeIso, 25);

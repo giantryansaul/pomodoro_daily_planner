@@ -238,7 +238,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                   <div className="calendar-actions">
                     {item.breakBlock && (
                       <div className="calendar-break-segment calendar-break-segment-inline">
-                        <span>{formatTime(item.breakBlock.startTimeIso)}</span>
+                        <span>{formatTime(previewRange.endIso)}</span>
                         <IconActionButton
                           ariaLabel="Play break"
                           title="Play break"

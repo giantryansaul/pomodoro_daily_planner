@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
-import { CALENDAR_VERTICAL_GAP_PX, HOUR_HEIGHT_PX } from "./constants";
+import { CALENDAR_VERTICAL_GAP_PX, HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN, PLANNER_DATE_ISO } from "./constants";
 import type { CalendarBoundsRect, CalendarItem } from "./types";
-import { MIN_EVENT_DURATION_MIN } from "./constants";
 import { roundToFiveMinutes } from "./placement";
 import { eventEndTimeOptions, isoAtPlannerDayTime, minutesFromDayStart, timeInputFromIso } from "./time";
+
+const FIVE_MIN_MS = 5 * 60_000;
 
 export type CalendarMoveDragState = {
   pointerId: number;
@@ -78,7 +79,7 @@ export function calendarItemStyleResolved(
   if (calendarMoveDrag?.itemId === item.id && calendarMoveDrag.previewDeltaMinutes !== 0) {
     const gridHeightPx = (calendarBounds.totalMinutes / 60) * HOUR_HEIGHT_PX;
     const landedDeltaMin =
-      (new Date(movedStartIso(item.block.startTimeIso, calendarMoveDrag.previewDeltaMinutes)).getTime()
+      (new Date(movedStartIso(item.block.startTimeIso, calendarMoveDrag.previewDeltaMinutes, itemSpanMinutes(item))).getTime()
         - new Date(item.block.startTimeIso).getTime()) / 60_000;
     const ty = (landedDeltaMin / calendarBounds.totalMinutes) * gridHeightPx;
     return { ...base, transform: `translateY(${ty}px)`, zIndex: 15, cursor: "grabbing" };
@@ -86,8 +87,19 @@ export function calendarItemStyleResolved(
   return base;
 }
 
-export function movedStartIso(blockStartIso: string, deltaMinutes: number): string {
-  return new Date(roundToFiveMinutes(new Date(blockStartIso).getTime() + deltaMinutes * 60_000)).toISOString();
+export function itemSpanMinutes(item: CalendarItem): number {
+  const endIso = item.breakBlock?.endTimeIso ?? item.block.endTimeIso;
+  return (new Date(endIso).getTime() - new Date(item.block.startTimeIso).getTime()) / 60_000;
+}
+
+/** Start after moving by `deltaMinutes`, on the 5-minute grid and kept within the planner day (no wrap). */
+export function movedStartIso(blockStartIso: string, deltaMinutes: number, spanMinutes: number): string {
+  const dayStartMs = new Date(`${PLANNER_DATE_ISO}T00:00:00`).getTime();
+  const next = new Date(dayStartMs);
+  next.setDate(next.getDate() + 1);
+  const latestStartMs = Math.floor((next.getTime() - spanMinutes * 60_000) / FIVE_MIN_MS) * FIVE_MIN_MS;
+  const wanted = roundToFiveMinutes(new Date(blockStartIso).getTime() + deltaMinutes * 60_000);
+  return new Date(Math.max(dayStartMs, Math.min(wanted, latestStartMs))).toISOString();
 }
 
 export function clampResizeEndIso(startIso: string, candidateEndIso: string): string {
@@ -109,7 +121,7 @@ export function previewTimeRange(
     return { startIso: startTimeIso, endIso: resize.previewEndIso };
   }
   if (move && move.itemId === item.id) {
-    const startIso = movedStartIso(startTimeIso, move.previewDeltaMinutes);
+    const startIso = movedStartIso(startTimeIso, move.previewDeltaMinutes, itemSpanMinutes(item));
     const durMs = new Date(endTimeIso).getTime() - new Date(startTimeIso).getTime();
     return { startIso, endIso: new Date(new Date(startIso).getTime() + durMs).toISOString() };
   }
