@@ -31,3 +31,9 @@ coverage
 
 # Superpowers brainstorm mockups
 .superpowers/
+
+# Test output (Playwright, generated report)
+playwright-report/
+test-results/
+test-report/
+blob-report/

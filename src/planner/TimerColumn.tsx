@@ -89,6 +89,7 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
               Pomodoro Timer
             </span>
           )}
+          ariaLabel="Pomodoro timer"
           variant={variant}
           labelText={label}
           timeText={formatTimer(remainingSeconds)}
@@ -141,7 +142,7 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
         />
         <div className="panel timeline-task-list">
           <h4>Today&apos;s Tasks</h4>
-          <ul className="timeline-task-list-items">
+          <ul className="timeline-task-list-items" aria-label="Today's tasks">
             {tasks
               .filter((task) => task.serverId)
               .map((task) => {
@@ -230,7 +231,7 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
             })}
           </ul>
           <h4>Calendar events</h4>
-          <ul className="timeline-task-list-items">
+          <ul className="timeline-task-list-items" aria-label="Calendar events">
             {events
               .filter((ev) => ev.serverId)
               .map((ev) => (

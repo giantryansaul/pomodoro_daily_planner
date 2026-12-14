@@ -117,7 +117,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
       className="calendar-shell"
       style={{ height: `${(calendarBounds.totalMinutes / 60) * HOUR_HEIGHT_PX}px` }}
     >
-      <div className="calendar-axis">
+      <div className="calendar-axis" data-testid="calendar-axis">
         {calendarHours.map((hour) => (
           <div key={hour} className="calendar-hour" style={{ top: `${((hour - calendarBounds.startHour) * 60 / calendarBounds.totalMinutes) * 100}%` }}>
             {formatHourLabelPlanner(hour)}
@@ -127,6 +127,8 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
       <div
         ref={calendarGridRef}
         className="calendar-grid"
+        role="group"
+        aria-label="Day calendar"
         onPointerMove={handleCalendarGridPointerMove}
         onPointerLeave={handleCalendarGridPointerLeave}
       >
@@ -212,6 +214,8 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
               key={item.id}
               id={calendarItemDomId(item.id)}
               className={itemClassName}
+              role="group"
+              aria-label={`${block.label}, ${formatTime(block.startTimeIso)} - ${formatTime(block.endTimeIso)}`}
               title={isImported ? "Imported from your calendar file" : undefined}
               style={calendarItemStyleResolved(item, calendarBounds, calendarResize, calendarMoveDrag)}
             >
