@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScheduleBlock } from "../../types";
-import { pointerToStartMs } from "../calendar";
 import { busyRangesFromTimeline } from "../placement";
 import type { CalendarBoundsRect } from "../types";
-import { listTaskDropPreview, listTaskDropStartIso, type ListDragPreview } from "./listTaskDrop";
+import { listTaskDropStartIso, listTaskPreviewAtPointer, type ListDragPreview } from "./listTaskDrop";
 
 export type { ListDragPreview } from "./listTaskDrop";
 
@@ -37,6 +36,7 @@ const DRAGGING_DOCUMENT_CLASS = "is-list-task-dragging";
  * Drags a task from the list onto the calendar. While the pointer is over the grid, `preview` shows
  * where each remaining pomodoro would land (same spill rule as `dayStore.placeTask`); releasing there
  * calls `onDrop` with the snapped pointer start, so the store repeats the preview's computation. Releasing elsewhere, or pressing Escape, cancels.
+ * Scrolling mid-drag moves the grid under a still pointer, so the preview is recomputed from the last pointer position on scroll too.
  */
 export function useListTaskDrag({
   calendarGridRef,
@@ -52,10 +52,11 @@ export function useListTaskDrag({
   useEffect(() => () => stopDragRef.current?.(), []);
 
   function previewAt(clientX: number, clientY: number, remaining: number): ListDragPreview | null {
-    const rect = calendarGridRef.current?.getBoundingClientRect();
-    if (!rect || clientX < rect.left || clientX > rect.right) return null;
-    return listTaskDropPreview({
-      startMs: pointerToStartMs(clientY, rect, calendarBounds, dateIso),
+    return listTaskPreviewAtPointer({
+      pointer: { clientX, clientY },
+      gridRect: calendarGridRef.current?.getBoundingClientRect() ?? null,
+      bounds: calendarBounds,
+      dateIso,
       remaining,
       busy: busyRangesFromTimeline(timeline),
       dayEndMs: new Date(dayEndIso).getTime(),
@@ -69,12 +70,14 @@ export function useListTaskDrag({
     event.stopPropagation();
     stopDragRef.current?.();
     const pointerId = event.pointerId;
+    let lastPointer = { clientX: event.clientX, clientY: event.clientY };
 
     function stop(): void {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onScroll, true);
       document.documentElement.classList.remove(DRAGGING_DOCUMENT_CLASS);
       stopDragRef.current = null;
     }
@@ -86,7 +89,13 @@ export function useListTaskDrag({
 
     function onMove(ev: PointerEvent): void {
       if (ev.pointerId !== pointerId) return;
+      lastPointer = { clientX: ev.clientX, clientY: ev.clientY };
       const preview = previewAt(ev.clientX, ev.clientY, task.remaining);
+      setListDrag({ ...task, preview });
+    }
+
+    function onScroll(): void {
+      const preview = previewAt(lastPointer.clientX, lastPointer.clientY, task.remaining);
       setListDrag({ ...task, preview });
     }
 
@@ -109,6 +118,8 @@ export function useListTaskDrag({
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKeyDown);
+    // Capture, so a scroll of any scrolling ancestor (not only the window) reaches it.
+    window.addEventListener("scroll", onScroll, true);
     document.documentElement.classList.add(DRAGGING_DOCUMENT_CLASS);
     stopDragRef.current = stop;
     setListDrag({ ...task, preview: null });
