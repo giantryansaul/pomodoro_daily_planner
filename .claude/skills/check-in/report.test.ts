@@ -10,6 +10,7 @@ const TREE = "/repo/.claude/worktrees/timer";
 const facts = (overrides: Item = {}): Item => ({
   base: "origin/main",
   errors: [],
+  unchecked: [],
   issues: [],
   prs: [],
   branches: [],
@@ -25,10 +26,10 @@ function issue(overrides: Item = {}): Item {
 }
 function pr(overrides: Item = {}): Item {
   const number = overrides.number ?? 20;
-  return { number, title: "fix: timer", url: `https://x/pull/${number}`, state: "OPEN", branch: "fix/12-timer", headSha: "abc", draft: false, checks: "passing", conflicting: false, createdAt: "2026-12-02", closes: [12], ...overrides };
+  return { number, title: "fix: timer", url: `https://x/pull/${number}`, state: "OPEN", branch: "fix/12-timer", headSha: "abc", draft: false, checks: "passing", conflicting: false, mergeChecked: true, createdAt: "2026-12-02", closes: [12], ...overrides };
 }
 function branch(overrides: Item = {}): Item {
-  return { name: "fix/12-timer", local: true, issue: 12, unlanded: 1, lastCommitAt: "2026-12-03", ...overrides };
+  return { name: "fix/12-timer", local: true, issue: 12, unlanded: 1, unpushed: 0, lastCommitAt: "2026-12-03", ...overrides };
 }
 function worktree(overrides: Item = {}): Item {
   return { path: TREE, branch: "fix/12-timer", main: false, current: false, landed: true, changedFiles: [], ...overrides };
@@ -64,6 +65,23 @@ describe("pull requests", () => {
 
   it("is stranded as a draft nobody is on", () => {
     expect(texts(facts({ prs: [pr({ draft: true })] })).stranded[0]).toContain("draft");
+  });
+
+  it("says when commits here were not pushed to it", () => {
+    const { needsYou } = texts(facts({ prs: [pr()], branches: [branch({ unpushed: 2 })] }));
+    expect(needsYou[0]).toContain("is ready to merge, but 2 commits on this computer are not in it");
+  });
+
+  it("does not promise a merge before GitHub has checked for conflicts", () => {
+    const { needsYou } = texts(facts({ prs: [pr({ mergeChecked: false })] }));
+    expect(needsYou[0]).not.toContain("ready to merge");
+    expect(needsYou[0]).toContain("has not finished checking for conflicts");
+  });
+
+  it("is running when this checkout is the one fixing it", () => {
+    const work = facts({ prs: [pr({ draft: true })], worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree({ current: true, landed: false })] });
+    expect(texts(work).stranded).toEqual([]);
+    expect(texts(work).running[0]).toContain("PR 20");
   });
 
   it("leaves out merged and closed ones", () => {
@@ -111,7 +129,7 @@ describe("issues", () => {
       worktrees: [worktree({ path: MAIN, main: true }), worktree({ current: true, landed: false })],
     });
     const groups = texts(work);
-    expect(groups.running).toEqual(["[#12 Timer resets](https://x/issues/12), in this session"]);
+    expect(groups.running).toEqual(["[#12 Timer resets](https://x/issues/12), in this session, with 1 commit not on main"]);
     expect(groups.ready).toEqual([]);
   });
 
@@ -166,6 +184,40 @@ describe("sessions", () => {
     expect(texts(facts(), [session()]).canClose).toEqual(["[Timer work](#local_1): no PR or issue, idle since 2026-12-04"]);
   });
 
+  it.each(["needs_input", "failed", "unread", undefined])("keeps the worktree and branch of a session in state %s", (state) => {
+    const work = facts({
+      branches: [branch({ unlanded: 0 })],
+      worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree()],
+    });
+    const groups = texts(work, [session({ state, cwd: TREE })]);
+    expect(groups.canClose).toEqual([]);
+    expect(total(groups)).toBe(1);
+  });
+
+  it("stays open while its branch holds commits that are not on main", () => {
+    const groups = texts(facts({ branches: [branch({ unlanded: 3 })] }), [session({ branch: "fix/12-timer" })]);
+    expect(groups.canClose).toEqual([]);
+    expect(groups.stranded[0]).toContain("3 commits not on main, no PR, last session [Timer work](#local_1)");
+  });
+
+  it("stays open while another session uses its worktree", () => {
+    const work = facts({ worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree()] });
+    const groups = texts(work, [session({ id: "a", cwd: TREE }), session({ id: "b", cwd: TREE, state: "needs_input" })]);
+    expect(groups.canClose).toEqual([]);
+    expect(groups.running).toEqual(["[Timer work](#a) is idle, but its worktree is in use"]);
+  });
+
+  it("stays listed when its own PR merged but its branch has a newer open one", () => {
+    const work = facts({ prs: [pr(), pr({ number: 19, state: "MERGED" })], branches: [branch()] });
+    const groups = texts(work, [session({ pr: 19, branch: "fix/12-timer" })]);
+    expect(groups.canClose).toEqual([]);
+    expect(groups.needsYou[0]).toContain("last session [Timer work](#local_1)");
+  });
+
+  it("shows its id when it has no title", () => {
+    expect(texts(facts(), [session({ title: undefined })]).canClose[0]).toContain("[local_1](#local_1)");
+  });
+
   it("stays open while its own worktree holds unfinished work", () => {
     const work = facts({ worktrees: [worktree({ path: MAIN, main: true }), worktree({ changedFiles: ["a.ts"] })] });
     const groups = texts(work, [session({ cwd: TREE })]);
@@ -198,6 +250,11 @@ describe("branches", () => {
     expect(texts(work, [session({ state: "working", cwd: TREE })]).stranded).toEqual([]);
   });
 
+  it("says when main itself was never pushed, and never offers to close it", () => {
+    const groups = texts(facts({ branches: [branch({ name: "main", issue: null, unlanded: 2, unpushed: 2 })] }));
+    expect(groups.stranded).toEqual(["Branch `main`: 2 commits not pushed to GitHub"]);
+  });
+
   it("puts merged local branches on one line", () => {
     const { canClose } = texts(facts({ branches: [branch({ unlanded: 0 }), branch({ name: "b", unlanded: 0 }), branch({ name: "c", unlanded: 0, local: false })] }));
     expect(canClose).toEqual(["2 merged branches: `fix/12-timer`, `b`"]);
@@ -224,6 +281,28 @@ describe("worktrees", () => {
     expect(texts(facts({ worktrees: [worktree({ path: MAIN, main: true }), worktree()] }), [session({ state: "working", cwd: TREE })]).canClose).toEqual([]);
   });
 
+  it("warns on each one when sessions were not checked", () => {
+    const work = facts({ branches: [branch({ unlanded: 0 })], worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree()] });
+    expect(texts(work, null).canClose).toEqual(["Worktree `.claude/worktrees/timer`: clean and merged, but a session may be using it"]);
+  });
+
+  it("reports this checkout's work when its branch names no issue", () => {
+    const work = facts({
+      branches: [branch({ name: "claude/foo", issue: null })],
+      worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree({ branch: "claude/foo", current: true, landed: false, changedFiles: ["a"] })],
+    });
+    expect(texts(work).running).toEqual(["Branch `claude/foo`, in this session, with 1 commit not on main and 1 uncommitted file"]);
+  });
+
+  it("is stranded on a branch that shares no history with main", () => {
+    const work = facts({ worktrees: [worktree({ path: MAIN, branch: "main", main: true }), worktree({ branch: "gh-pages", landed: false })] });
+    expect(texts(work).stranded[0]).toContain("`gh-pages` shares no history with main");
+  });
+
+  it("reports a detached main checkout that holds commits", () => {
+    expect(texts(facts({ worktrees: [worktree({ path: MAIN, branch: null, main: true, landed: false })] })).stranded[0]).toContain("Main checkout: commits that are not on main and no branch");
+  });
+
   it("is stranded when detached with commits that are not on main", () => {
     expect(texts(facts({ worktrees: [worktree({ path: MAIN, main: true }), worktree({ branch: null, landed: false })] })).stranded[0]).toContain("no branch");
   });
@@ -239,7 +318,7 @@ describe("worktrees", () => {
     const work = facts({ worktrees: [worktree({ path: MAIN, branch: "main", main: true, changedFiles: ["a", "b"] })] });
     const groups = texts(work, [session({ state: "working" })]);
     expect(groups.stranded).toEqual([]);
-    expect(groups.running[0]).toContain("2 uncommitted files in its checkout");
+    expect(groups.running[0]).toContain("with 2 uncommitted files");
   });
 });
 
@@ -278,6 +357,26 @@ describe("renderReport", () => {
     expect(report).not.toContain("Nothing outstanding");
   });
 
+  it("does not call anything closable or missing that it could not check", () => {
+    const work = facts({
+      errors: ["issues not checked: offline", "pull requests not checked: offline"],
+      unchecked: ["prs", "issues"],
+      branches: [branch()],
+      knownBugs: [{ title: "a bug", file: "e2e/a.spec.ts", line: 1 }],
+    });
+    const groups = texts(work, [session({ title: "#5 Something", pr: 3 })]);
+    expect(groups.canClose).toEqual([]);
+    const all = Object.values(groups).flat().join("\n");
+    expect(all).toContain("#local_1");
+    expect(all).not.toContain("no PR");
+    expect(all).not.toContain("no issue");
+  });
+
+  it("does not let a title add a link of its own", () => {
+    const report = renderReport(facts({ issues: [issue({ title: "evil\\](http://evil.example) x" })] }), []);
+    expect(report).toContain("[#12 evil\\\\\\](http://evil.example) x](https://x/issues/12)");
+  });
+
   it("says so when there is nothing", () => {
     expect(renderReport(facts(), [])).toContain("Nothing outstanding");
   });
@@ -285,4 +384,40 @@ describe("renderReport", () => {
   it("keeps titles from breaking the links", () => {
     expect(renderReport(facts({ issues: [issue({ title: "Fix [urgent]\n# now" })] }), [])).toContain("[#12 Fix \\[urgent\\] # now](https://x/issues/12)");
   });
+});
+
+it("never drops a piece of work, whatever the combination", () => {
+  const states = ["idle", "working", "needs_input", undefined];
+  for (const prState of [null, "OPEN", "MERGED", "CLOSED"])
+    for (const issueState of ["OPEN", "CLOSED"])
+      for (const unlanded of [0, 2])
+        for (const changedFiles of [[], ["a.ts"]])
+          for (const current of [false, true])
+            for (const first of states)
+              for (const second of states) {
+                const work = facts({
+                  issues: [issue({ state: issueState })],
+                  prs: prState ? [pr({ state: prState })] : [],
+                  branches: [branch({ unlanded })],
+                  worktrees: [
+                    worktree({ path: MAIN, branch: "main", main: true, current: !current }),
+                    worktree({ current, landed: unlanded === 0, changedFiles }),
+                  ],
+                });
+                const report = renderReport(work, [
+                  session({ id: "in_tree", state: first, cwd: TREE }),
+                  session({ id: "by_title", state: second, title: "#12 Timer" }),
+                ]);
+                const where = JSON.stringify({ prState, issueState, unlanded, changedFiles, current, first, second });
+                expect(report, where).toContain("#in_tree");
+                expect(report, where).toContain("#by_title");
+                if (prState === "OPEN") expect(report, where).toContain("/pull/20");
+                if (issueState === "OPEN" && prState !== "OPEN") expect(report, where).toContain("/issues/12");
+                if (unlanded > 0 && prState !== "OPEN") expect(report, where).toMatch(/2 commits/);
+                if (changedFiles.length > 0) expect(report, where).toContain("1 uncommitted file");
+                const closable = report.split("**Can close**")[1] ?? "";
+                if (unlanded > 0 || changedFiles.length > 0 || current || first !== "idle") {
+                  expect(closable, where).not.toMatch(/Worktree|merged branch|#in_tree/);
+                }
+              }
 });

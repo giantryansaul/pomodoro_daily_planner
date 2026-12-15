@@ -2,8 +2,8 @@
  * Collects what git and GitHub know about outstanding work. Reads only: the one thing it changes is
  * the remote-tracking refs, by fetching.
  *
- * A source that cannot be read adds a line to `errors` and leaves its list empty, so the report can
- * say "not checked" instead of "nothing there".
+ * A source that cannot be read adds a line to `errors` and its name to `unchecked`, and leaves its list
+ * empty, so the report can say "not checked" instead of "nothing there".
  */
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
@@ -12,7 +12,7 @@ const FIELD = "\x1f";
 const BUG_PATHS = ["e2e", "src"];
 const ISSUE_FIELDS = "number,title,url,state,labels,createdAt,blockedBy,body";
 const PR_FIELDS =
-  "number,title,url,state,headRefName,headRefOid,isDraft,statusCheckRollup,mergeable,createdAt,closingIssuesReferences";
+  "number,title,url,state,headRefName,headRefOid,isDraft,statusCheckRollup,mergeable,createdAt,closingIssuesReferences,baseRefName,isCrossRepository";
 
 function run(command, args, cwd) {
   return execFileSync(command, args, {
@@ -67,64 +67,79 @@ function readPrs(gh) {
     title: pr.title,
     url: pr.url,
     state: pr.state,
-    branch: pr.headRefName,
+    // A fork's branch can share a name with one here without being the same work.
+    branch: pr.isCrossRepository ? null : pr.headRefName,
+    base: pr.baseRefName,
     headSha: pr.headRefOid,
     draft: pr.isDraft,
     checks: checkState(pr.statusCheckRollup ?? []),
     conflicting: pr.mergeable === "CONFLICTING",
+    mergeChecked: pr.mergeable !== "UNKNOWN",
     createdAt: pr.createdAt,
     closes: (pr.closingIssuesReferences ?? []).map((issue) => issue.number),
   }));
 }
 
 /**
- * Commits on `ref` whose change is not on `base`, or null when they share no history.
- * `mergedSha` is the head of the merged pull request from this branch, if there was one.
+ * The commits on `ref` whose change is not on `base`, or null when the two share no history.
+ * `mergedSha` is the head of the pull request that merged this branch into `base`, if there was one.
  */
-function countUnlanded(git, base, ref, mergedSha) {
+function unlandedCommits(git, base, ref, mergedSha) {
   try {
     git(["merge-base", base, ref]);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error.status === 1) return null;
+    throw error;
   }
-  // Compares patches, so a cherry-picked or rebased commit counts as landed.
-  const count = (limit) => lines(git(["cherry", base, ref, ...limit])).filter((line) => line.startsWith("+")).length;
-  const unlanded = count([]);
-  if (unlanded === 0 || !mergedSha) return unlanded;
+  const since = (limit) => {
+    // Compares patches, so a cherry-picked or rebased commit counts as landed.
+    const picked = lines(git(["cherry", base, ref, ...limit])).filter((line) => line.startsWith("+"));
+    // `git cherry` skips merge commits, which can carry edits of their own.
+    const merges = lines(git(["rev-list", "--merges", ref, `^${base}`, ...limit.map((sha) => `^${sha}`)]));
+    const edited = merges.filter((sha) => git(["show", "--remerge-diff", "--format=", sha]).trim());
+    return new Set([...picked.map((line) => line.slice(2)), ...edited]);
+  };
+  const unlanded = since([]);
+  if (unlanded.size === 0 || !mergedSha) return unlanded;
   try {
     // A squash merge matches no single commit, so count only what came after the pull request.
-    return count([mergedSha]);
+    return since([mergedSha]);
   } catch {
     return unlanded; // The pull request's head was never fetched here.
   }
 }
 
-/** Branch name → head of its most recent merged pull request. */
-function mergedHeads(prs) {
-  const merged = prs.filter((pr) => pr.state === "MERGED").sort((a, b) => a.number - b.number);
-  return new Map(merged.map((pr) => [pr.branch, pr.headSha]));
+const branchName = (base) => base.replace(/^origin\//, "");
+
+/** Branch name → head of the latest pull request that merged it into `base`. */
+function mergedHeads(prs, base) {
+  const merged = prs.filter((pr) => pr.state === "MERGED" && pr.branch && pr.base === branchName(base));
+  return new Map(merged.sort((a, b) => a.number - b.number).map((pr) => [pr.branch, pr.headSha]));
 }
 
 function readBranches(git, base, merged) {
   const format = ["%(refname)", "%(committerdate:iso-strict)"].join(FIELD);
-  const refs = lines(git(["for-each-ref", `--format=${format}`, "refs/heads", "refs/remotes/origin"])).map((line) => {
+  const byName = new Map();
+  for (const line of lines(git(["for-each-ref", `--format=${format}`, "refs/heads", "refs/remotes/origin"]))) {
     const [ref, lastCommitAt] = line.split(FIELD);
-    const local = ref.startsWith("refs/heads/");
-    return { ref, local, lastCommitAt, name: ref.replace(/^refs\/(heads|remotes\/origin)\//, "") };
-  });
-  const localNames = new Set(refs.filter((r) => r.local).map((r) => r.name));
-  const baseName = base.replace(/^origin\//, "");
+    const name = ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
+    const branch = byName.get(name) ?? { refs: [], lastCommitAt };
+    branch.refs.push(ref);
+    if (lastCommitAt > branch.lastCommitAt) branch.lastCommitAt = lastCommitAt;
+    byName.set(name, branch);
+  }
+  byName.delete("HEAD");
 
-  return refs
-    .filter(({ name, local }) => name !== "HEAD" && name !== baseName && (local || !localNames.has(name)))
-    .map(({ ref, name, local, lastCommitAt }) => ({
-      name,
-      local,
-      issue: issueFromBranch(name),
-      unlanded: countUnlanded(git, base, ref, merged.get(name)),
-      lastCommitAt,
-    }))
-    .filter((branch) => branch.unlanded !== null);
+  return [...byName].flatMap(([name, { refs, lastCommitAt }]) => {
+    // A branch here and its copy on GitHub can each hold commits the other lacks.
+    const found = refs.map((ref) => unlandedCommits(git, base, ref, merged.get(name)));
+    if (found.every((commits) => commits === null)) return [];
+    const unlanded = new Set(found.flatMap((commits) => [...(commits ?? [])])).size;
+    if (name === branchName(base) && unlanded === 0) return [];
+    const unpushed = refs.length === 2 ? Number(git(["rev-list", "--count", refs[0], `^${refs[1]}`])) : 0;
+    const local = refs[0].startsWith("refs/heads/");
+    return [{ name, local, issue: issueFromBranch(name), unlanded, unpushed, lastCommitAt }];
+  });
 }
 
 function changedFiles(git, path) {
@@ -152,7 +167,7 @@ function readWorktrees(git, base, merged) {
         branch,
         main: index === 0,
         current: realpathSync(path) === current,
-        landed: countUnlanded(git, base, head, merged.get(branch)) === 0,
+        landed: unlandedCommits(git, base, head, merged.get(branch))?.size === 0,
         changedFiles: changedFiles(git, path),
       };
     });
@@ -182,26 +197,29 @@ function readKnownBugs(git, base) {
 export function collectFacts({ cwd, gh = (args) => run("gh", args, cwd), base = "origin/main" }) {
   const git = (args) => run("git", args, cwd);
   const errors = [];
-  const read = (what, fn) => {
+  const unchecked = [];
+  const attempt = (problem, fn, source) => {
     try {
       return fn();
     } catch (error) {
-      errors.push(`${what}: ${firstLine(error)}`);
+      errors.push(`${problem}: ${firstLine(error)}`);
+      if (source) unchecked.push(source);
       return [];
     }
   };
 
-  read("could not fetch from GitHub, so branches may be out of date", () => git(["fetch", "--quiet", "origin"]));
-  const prs = read("pull requests not checked", () => readPrs(gh));
-  const merged = mergedHeads(prs);
+  attempt("could not fetch from GitHub, so branches may be out of date", () => git(["fetch", "--quiet", "origin"]));
+  const prs = attempt("pull requests not checked", () => readPrs(gh), "prs");
+  const merged = mergedHeads(prs, base);
   return {
     base,
-    issues: read("issues not checked", () => readIssues(gh)),
     prs,
-    branches: read("branches not checked", () => readBranches(git, base, merged)),
-    worktrees: read("worktrees not checked", () => readWorktrees(git, base, merged)),
-    stashes: read("stashes not checked", () => readStashes(git)),
-    knownBugs: read("known bugs not checked", () => readKnownBugs(git, base)),
+    issues: attempt("issues not checked", () => readIssues(gh), "issues"),
+    branches: attempt("branches not checked", () => readBranches(git, base, merged), "branches"),
+    worktrees: attempt("worktrees not checked", () => readWorktrees(git, base, merged), "worktrees"),
+    stashes: attempt("stashes not checked", () => readStashes(git), "stashes"),
+    knownBugs: attempt("known bugs not checked", () => readKnownBugs(git, base), "knownBugs"),
     errors,
+    unchecked,
   };
 }

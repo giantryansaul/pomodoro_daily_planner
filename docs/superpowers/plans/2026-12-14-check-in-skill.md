@@ -61,10 +61,10 @@ Facts = {
 - `knownBugs` are `test.fixme("…")` titles in `e2e` and `src` on the base.
 - Each source that fails adds a line to `errors` and leaves its list empty.
 
-- [ ] **Step 1:** Write `facts.test.ts` against a temporary repo with a bare `origin`. Tests: counts an unlanded commit; a cherry-picked commit is landed; a commit on top of a merged branch is unlanded; leaves out a branch with unrelated history; lists a remote-only branch once; lists a worktree's uncommitted files; a detached worktree at a merged commit is landed; lists stashes; finds a `test.fixme` title; reads the issue number from `fix/12-timer`; maps checks and closing issues from canned `gh` JSON; a failing `gh` adds an error and still returns the git facts; the repo's status, branches and stashes are unchanged afterwards.
-- [ ] **Step 2:** Add the Vitest pattern, run, see it fail on the missing module.
-- [ ] **Step 3:** Implement `facts.mjs`.
-- [ ] **Step 4:** Run, see it pass. Commit `feat(ops): collect git and GitHub facts for check-in`.
+- [x] **Step 1:** Write `facts.test.ts` against a temporary repo with a bare `origin`. Tests: counts an unlanded commit; a cherry-picked commit is landed; a commit on top of a merged branch is unlanded; leaves out a branch with unrelated history; lists a remote-only branch once; lists a worktree's uncommitted files; a detached worktree at a merged commit is landed; lists stashes; finds a `test.fixme` title; reads the issue number from `fix/12-timer`; maps checks and closing issues from canned `gh` JSON; a failing `gh` adds an error and still returns the git facts; the repo's status, branches and stashes are unchanged afterwards.
+- [x] **Step 2:** Add the Vitest pattern, run, see it fail on the missing module.
+- [x] **Step 3:** Implement `facts.mjs`.
+- [x] **Step 4:** Run, see it pass. Commit `feat(ops): collect git and GitHub facts for check-in`.
 
 ### Task 2: Group and render
 
@@ -92,23 +92,33 @@ Facts = {
 | Stashes | Stranded, as one line |
 | Known bug whose title is in no open issue | Stranded |
 
-- [ ] **Step 1:** Write `report.test.ts`: one test per table row, the matching order, Review Focus 1, 2, 4 and 5, oldest first in Needs you, and empty groups left out.
-- [ ] **Step 2:** Run, see it fail. Implement `report.mjs`. Run, see it pass.
-- [ ] **Step 3:** Write `check-in.mjs`: `node check-in.mjs [--sessions <file|->] [--json]`. Run it in this repo.
-- [ ] **Step 4:** Commit `feat(ops): group outstanding work into a check-in report`.
+- [x] **Step 1:** Write `report.test.ts`: one test per table row, the matching order, Review Focus 1, 2, 4 and 5, oldest first in Needs you, and empty groups left out.
+- [x] **Step 2:** Run, see it fail. Implement `report.mjs`. Run, see it pass.
+- [x] **Step 3:** Write `check-in.mjs`: `node check-in.mjs [--sessions <file|->] [--json]`. Run it in this repo.
+- [x] **Step 4:** Commit `feat(ops): group outstanding work into a check-in report`.
 
 ### Task 3: The skill
 
-- [ ] **Step 1:** Write `SKILL.md`: gather sessions, run the script, check each stranded item against `main`, show the report, offer next steps, act only on picks.
-- [ ] **Step 2:** Add the two `.gitignore` lines. Commit `feat(ops): add the check-in skill`.
+- [x] **Step 1:** Write `SKILL.md`: gather sessions, run the script, check each stranded item against `main`, show the report, offer next steps, act only on picks.
+- [x] **Step 2:** Add the two `.gitignore` lines. Commit `feat(ops): add the check-in skill`.
 
 ### Task 4: Conventions
 
-- [ ] **Step 1:** Add the four conventions to `AGENTS.md`, and the branch and title format to `docs/agents/issue-tracker.md` only where needed.
-- [ ] **Step 2:** Commit `docs(ops): require one issue, session, worktree and PR per change`.
+- [x] **Step 1:** Add the four conventions to `AGENTS.md`, and the branch and title format to `docs/agents/issue-tracker.md` only where needed.
+- [x] **Step 2:** Commit `docs(ops): require one issue, session, worktree and PR per change`.
 
 ### Task 5: Verify
 
-- [ ] **Step 1:** `npm run lint`, `npm run build`, `npm run test` pass.
-- [ ] **Step 2:** One fresh reviewer reads the whole branch. Fix what holds up.
-- [ ] **Step 3:** Run the check-in on the real backlog and compare it with the spec's "First use".
+- [x] **Step 1:** `npm run lint`, `npm run build`, `npm run test` pass.
+- [x] **Step 2:** One fresh reviewer reads the whole branch. Fix what holds up.
+- [x] **Step 3:** Run the check-in on the real backlog and compare it with the spec's "First use".
+
+## Changed after review
+
+The review found cases where the plan's table would have offered live or unmerged work for closing. The tests in `report.test.ts` and `facts.test.ts` are the current rules. The main changes:
+
+- Only a session known to be `idle` releases its worktree and branch. Before, only `working` held them.
+- A merged PR counts only if it merged into the base branch, and a fork's PR never matches a branch here.
+- A branch's commits here and on GitHub are counted together, and unpushed commits are named beside the PR.
+- Facts carry `unchecked`, so a source that failed never reads as "none".
+- One test runs every combination of PR, issue, branch, worktree and session state, and checks that nothing is dropped or wrongly closable.

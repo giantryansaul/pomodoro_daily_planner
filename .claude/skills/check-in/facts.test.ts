@@ -58,6 +58,8 @@ function pr(overrides: Record<string, unknown>): Record<string, unknown> {
     mergeable: "MERGEABLE",
     createdAt: "2026-12-02T00:00:00Z",
     closingIssuesReferences: [{ number: 12 }],
+    baseRefName: "main",
+    isCrossRepository: false,
     ...overrides,
   };
 }
@@ -66,19 +68,23 @@ const PRS = [
   pr({ number: 20, statusCheckRollup: [{ conclusion: "SUCCESS", status: "COMPLETED" }, { state: "SUCCESS" }] }),
   pr({ number: 21, statusCheckRollup: [{ conclusion: "FAILURE", status: "COMPLETED" }, { conclusion: "", status: "IN_PROGRESS" }] }),
   pr({ number: 22, statusCheckRollup: [{ conclusion: "SUCCESS", status: "COMPLETED" }, { conclusion: "", status: "QUEUED" }] }),
-  pr({ number: 23, mergeable: "CONFLICTING" }),
+  pr({ number: 23, mergeable: "CONFLICTING", isCrossRepository: true }),
 ];
 
 let squashedSha = "";
+let stackedSha = "";
 const squashedPrs = (): unknown[] => [
   pr({ number: 30, state: "MERGED", headRefName: "feat/squashed", headRefOid: squashedSha }),
   pr({ number: 31, state: "MERGED", headRefName: "feat/squashed-then-more", headRefOid: squashedSha }),
+  pr({ number: 32, state: "MERGED", headRefName: "feat/squashed-then-edited-merge", headRefOid: squashedSha }),
+  pr({ number: 34, state: "MERGED", headRefName: "feat/squashed-then-clean-merge", headRefOid: squashedSha }),
+  pr({ number: 33, state: "MERGED", headRefName: "feat/stacked", headRefOid: stackedSha, baseRefName: "feat/base" }),
 ];
 
 const gh = (args: string[]): string => JSON.stringify(args[0] === "issue" ? ISSUES : [...PRS, ...squashedPrs()]);
 
 type Facts = ReturnType<typeof collectFacts>;
-type Branch = { name: string; local: boolean; issue: number | null; unlanded: number };
+type Branch = { name: string; local: boolean; issue: number | null; unlanded: number; unpushed: number };
 type Worktree = { path: string; branch: string | null; main: boolean; current: boolean; landed: boolean; changedFiles: string[] };
 
 let facts: Facts;
@@ -126,6 +132,20 @@ beforeAll(() => {
   git(["checkout", "-b", "feat/squashed-then-more", "feat/squashed"]);
   commit("squash-late.txt", "added after the squash merge");
 
+  git(["checkout", "-b", "feat/squashed-then-clean-merge", "feat/squashed"]);
+  git(["merge", "--no-ff", "-m", "merge main", "main"]);
+  git(["checkout", "-b", "feat/squashed-then-edited-merge", "feat/squashed"]);
+  git(["merge", "--no-ff", "--no-commit", "main"]);
+  commit("slipped-in.txt", "an edit made inside the merge commit");
+
+  git(["checkout", "-b", "feat/stacked", "main"]);
+  stackedSha = commit("stacked.txt", "merged into another branch, never into main");
+
+  git(["checkout", "-b", "feat/behind", "main"]);
+  commit("behind.txt", "only on GitHub");
+  git(["push", "origin", "feat/behind"]);
+  git(["reset", "--hard", "main"]);
+
   git(["checkout", "-b", "feat/remote-only", "main"]);
   commit("remote.txt", "remote");
   git(["push", "origin", "feat/remote-only", "fix/12-timer"]);
@@ -139,7 +159,11 @@ beforeAll(() => {
   writeFileSync(join(repo, "other.txt"), "stashed");
   git(["stash", "push", "-m", "half an idea"]);
 
+  commit("local-main.txt", "never pushed");
+
+  git(["worktree", "add", join(root, "unrelated"), "gh-pages"]);
   git(["worktree", "add", join(root, "dirty"), "fix/12-timer"]);
+  commit("unpushed.txt", "not pushed", join(root, "dirty"));
   writeFileSync(join(root, "dirty", "timer.txt"), "changed");
   writeFileSync(join(root, "dirty", "new file.txt"), "new");
   git(["worktree", "add", join(root, "squashed"), "feat/squashed"]);
@@ -166,7 +190,7 @@ describe("issueFromBranch", () => {
 
 describe("branches", () => {
   it("counts commits that are not on main", () => {
-    expect(branch("fix/12-timer")).toMatchObject({ local: true, issue: 12, unlanded: 1 });
+    expect(branch("fix/12-timer")).toMatchObject({ local: true, issue: 12, unlanded: 2, unpushed: 1 });
   });
 
   it("treats a cherry-picked commit as landed", () => {
@@ -183,9 +207,32 @@ describe("branches", () => {
     expect(branch("feat/squashed-then-more")).toMatchObject({ unlanded: 1 });
   });
 
-  it("leaves out main and branches with unrelated history", () => {
-    expect(branch("main")).toBeUndefined();
+  it("does not trust a PR that merged into another branch", () => {
+    expect(branch("feat/stacked")).toMatchObject({ unlanded: 1 });
+  });
+
+  it("counts an edit made inside a merge commit, but not a clean merge of main", () => {
+    expect(branch("feat/squashed-then-edited-merge")).toMatchObject({ unlanded: 1 });
+    expect(branch("feat/squashed-then-clean-merge")).toMatchObject({ unlanded: 0 });
+  });
+
+  it("counts commits that only the branch on GitHub has", () => {
+    expect(branch("feat/behind")).toMatchObject({ local: true, unlanded: 1, unpushed: 0 });
+  });
+
+  it("lists main only for commits that were never pushed", () => {
+    expect(branch("main")).toMatchObject({ unlanded: 1, unpushed: 1 });
+    git(["branch", "-f", "saved-main", "main"]);
+    git(["reset", "--hard", "origin/main"]);
+    const clean = collectFacts({ cwd: repo, gh });
+    git(["reset", "--hard", "saved-main"]);
+    git(["branch", "-D", "saved-main"]);
+    expect(clean.branches.find((b: Branch) => b.name === "main")).toBeUndefined();
+  });
+
+  it("leaves out branches with unrelated history, but not their worktrees", () => {
     expect(branch("gh-pages")).toBeUndefined();
+    expect(worktree("unrelated")).toMatchObject({ branch: "gh-pages", landed: false });
   });
 
   it("lists a remote branch only when there is no local one", () => {
@@ -236,7 +283,11 @@ describe("GitHub", () => {
   it("sums up the checks, the conflict and the issues it closes", () => {
     expect(facts.prs.slice(0, 4).map((p: { checks: string }) => p.checks)).toEqual(["passing", "failing", "pending", "none"]);
     expect(facts.prs.slice(0, 4).map((p: { conflicting: boolean }) => p.conflicting)).toEqual([false, false, false, true]);
-    expect(facts.prs[0]).toMatchObject({ branch: "fix/12-timer", closes: [12] });
+    expect(facts.prs[0]).toMatchObject({ branch: "fix/12-timer", closes: [12], mergeChecked: true });
+  });
+
+  it("does not tie a fork's PR to a branch of the same name here", () => {
+    expect(facts.prs[3]).toMatchObject({ number: 23, branch: null });
   });
 });
 
@@ -250,8 +301,15 @@ describe("when something cannot be read", () => {
     });
     expect(partial.errors).toHaveLength(2);
     expect(partial.errors.join(" ")).toContain("not logged in");
+    expect(partial.unchecked).toEqual(["prs", "issues"]);
     expect(partial.issues).toEqual([]);
     expect(partial.branches.length).toBeGreaterThan(0);
+  });
+
+  it("reports a missing base branch instead of dropping every branch", () => {
+    const wrong = collectFacts({ cwd: repo, gh, base: "origin/master" });
+    expect(wrong.unchecked).toContain("branches");
+    expect(wrong.unchecked).toContain("worktrees");
   });
 
   it("reports that the remote could not be refreshed", () => {
