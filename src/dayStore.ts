@@ -1525,6 +1525,38 @@ export const dayStore = {
     return { ok: true };
   },
 
+  /**
+   * Moves several pomodoros at once, each with its own break. Every break is matched before anything moves,
+   * so a pomodoro can take the place another one is leaving. Nothing changes unless every move is valid.
+   */
+  async moveFocusSessions(
+    dateIso: string,
+    moves: { blockId: string; startTimeIso: string }[],
+  ): Promise<{ ok: boolean }> {
+    const bundle = loadOrCreateDayBundle(dateIso);
+    const shiftMsById = new Map<string, number>();
+    for (const { blockId, startTimeIso } of moves) {
+      const focus = bundle.timeline.find((block) => block.id === blockId && block.blockType === "focus");
+      const shiftMs = focus ? new Date(startTimeIso).getTime() - new Date(focus.startTimeIso).getTime() : Number.NaN;
+      if (!focus || Number.isNaN(shiftMs)) return { ok: false };
+      shiftMsById.set(focus.id, shiftMs);
+      const ownBreak = bundle.timeline.find(
+        (block) =>
+          block.blockType === "break" && !shiftMsById.has(block.id) && sameSource(block, focus) && startsAtEndOf(block, focus),
+      );
+      if (ownBreak) shiftMsById.set(ownBreak.id, shiftMs);
+    }
+    const shifted = (iso: string, shiftMs: number) => new Date(new Date(iso).getTime() + shiftMs).toISOString();
+    bundle.timeline = bundle.timeline.map((block) => {
+      const shiftMs = shiftMsById.get(block.id);
+      return shiftMs === undefined
+        ? block
+        : { ...block, startTimeIso: shifted(block.startTimeIso, shiftMs), endTimeIso: shifted(block.endTimeIso, shiftMs) };
+    });
+    writeDayBundle(bundle);
+    return { ok: true };
+  },
+
   async updateTimelineEvent(
     dateIso: string,
     blockId: string,

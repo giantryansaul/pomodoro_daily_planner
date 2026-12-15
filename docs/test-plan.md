@@ -17,12 +17,13 @@
 
 ### 1) Unit tests (placement rule)
 
-Run via `npm run test` (Vitest). Lives in [`src/planner/placement.test.ts`](../src/planner/placement.test.ts), with `taskPlacement.test.ts` and `nextSlotBand.test.ts` beside it.
+Run via `npm run test` (Vitest). Lives in [`src/planner/placement.test.ts`](../src/planner/placement.test.ts), with `taskPlacement.test.ts`, `nextSlotBand.test.ts` and `overlaps.test.ts` beside it.
 
 - Pomodoros are 25 minutes of focus plus a 5-minute break and start on 5-minute marks.
 - A pomodoro that would overlap anything busy lands after it (the spill rule), never over it.
 - Pomodoros that would end after the day end are not placed and are counted as unplaced.
 - `nextOpenSlot` finds the earliest 30-minute gap from now or the day start, and is `null` when none fits before the day end.
+- `overlappingTasks` lists each overlapping task once, with the free time it could move to and whether it can leave the calendar.
 - A task's placement status comes from its focus blocks of any status; the next task is the first with pomodoros off the calendar.
 
 ### 2) Storage and dayStore behavior
@@ -32,6 +33,7 @@ Run via `npm run test` (Vitest). Lives in [`src/planner/placement.test.ts`](../s
 - First-run seeding of day boundary defaults and the 4 recurring templates.
 - `addTask` leaves the task off the calendar; `placeTask` places only the pomodoros not yet on it, with the spill rule and the day end.
 - `unplaceTask` removes planned pomodoros and keeps completed ones.
+- `moveFocusSessions` moves several pomodoros, each with its own break, or changes nothing if any move is invalid.
 - Adding or moving an event never moves a task's pomodoros.
 - `syncTimeline` drops orphaned blocks and lays out recurring tasks once; reloading a day moves nothing.
 - `replaceEvents` deduplicates by `title|start|end`.
@@ -64,7 +66,7 @@ Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e
 | `pomodoro-count.spec.ts` | Add and remove pomodoros, what is left to place, the 1 and 5 limits, recurring rows, persistence. |
 | `timer.spec.ts` | Start, countdown, pause, resume, reset, next break, skip, play from the calendar, reload, slowed background ticks, edits to the day leaving a running timer alone. |
 | `completion.spec.ts` | Complete and undo from the list and the calendar, the timer moving on, persistence. |
-| `conflicts.spec.ts` | The conflict banner, marked blocks, clashes left for the person to fix. |
+| `conflicts.spec.ts` | The overlap message, red outlines, room for the task's name side by side, moving a task to free time, removing it from the calendar, overlaps left for the person to fix. |
 | `drag-resize.spec.ts` | Dragging an event to a new time, five-minute marks, resizing by its bottom edge. |
 | `options.spec.ts` | Themes, closing the panel, Reset day, Clear day. |
 | `calendar-import.spec.ts` | Importing an `.ics`, locked imported events, re-import, remove, bad files. |

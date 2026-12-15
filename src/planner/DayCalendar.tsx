@@ -29,7 +29,7 @@ export type DayCalendarView = {
   calendarHours: number[];
   calendarItems: CalendarItem[];
   calendarNowLineStyle?: CSSProperties | null;
-  /** Items that overlap something they should not; drawn with a warning outline. */
+  /** Items that overlap something they should not; drawn with a red outline. */
   conflictItemIds?: ReadonlySet<string>;
   /** Fixed-event ids that came from a calendar file; their times are locked. */
   importedEventIds: ReadonlySet<string>;
@@ -251,13 +251,15 @@ export function DayCalendar({
             && editingTimelineBlockId !== block.id;
           const isRecurringBlock = Boolean(block.sourceDailyRecurringId) || block.blockType === "recurring_event";
           const repeatActive = isRecurringBlock;
+          // Sharing the width with what it overlaps, so there is only room for the essentials.
+          const isNarrow = item.laneCount > 1 && editingTimelineBlockId !== block.id;
           const itemClassName = `${blockClass(block)}${item.kind === "focus-session" ? " calendar-block-session" : ""}${
             isActive ? " active" : ""
           }${editingTimelineBlockId === block.id ? " editing" : ""}${showResize ? " calendar-block-resizable" : ""}${
             isRecurringBlock ? " calendar-block-is-recurring" : ""
           }${conflictItemIds?.has(item.id) ? " calendar-block-conflict" : ""}${
             isImported ? " calendar-block-imported" : ""
-          }`;
+          }${isNarrow ? " calendar-block-narrow" : ""}`;
 
           return (
             <div
@@ -293,7 +295,7 @@ export function DayCalendar({
                   <div className="calendar-actions">
                     {item.breakBlock && (
                       <div className="calendar-break-segment calendar-break-segment-inline">
-                        <span>{formatTime(previewRange.endIso)}</span>
+                        {!isNarrow && <span>{formatTime(previewRange.endIso)}</span>}
                         <IconActionButton
                           ariaLabel="Play break"
                           title="Play break"
@@ -308,6 +310,7 @@ export function DayCalendar({
                     {!isNonPomodoroTimelineBlock(block) && (
                       <>
                         <IconActionButton
+                          className="calendar-action-play"
                           ariaLabel={`Play ${block.label}`}
                           title="Play"
                           stopPointerPropagation
@@ -343,7 +346,7 @@ export function DayCalendar({
                           <>
                             {!isImported && (
                             <IconActionButton
-                              className={repeatActive ? "calendar-icon-btn calendar-repeat-on" : "calendar-icon-btn"}
+                              className={`calendar-icon-btn calendar-action-in-list${repeatActive ? " calendar-repeat-on" : ""}`}
                               ariaLabel="Recurring"
                               title="Mark as recurring for future days, or turn off if already recurring"
                               stopPointerPropagation
@@ -365,7 +368,7 @@ export function DayCalendar({
                               </IconActionButton>
                             )}
                             <IconActionButton
-                              className="calendar-icon-btn"
+                              className="calendar-icon-btn calendar-action-in-list"
                               ariaLabel={calendarDeleteActionLabel(block)}
                               title={calendarDeleteActionLabel(block)}
                               stopPointerPropagation
