@@ -168,7 +168,7 @@ function App() {
     <main className="app">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Pom Day</p>
+          <p className="eyebrow"><span aria-hidden="true">🍎</span> Pom Day</p>
           <h1>{planner.dateParts.dateText}</h1>
         </div>
         <p className="app-weekday">{planner.dateParts.weekday}</p>
