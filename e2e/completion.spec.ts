@@ -38,8 +38,7 @@ test.describe("completion", () => {
     await expect(calendarBlocks(page, "Write report").getByRole("button", { name: "Complete Write report", exact: true })).toHaveCount(1);
   });
 
-  test.fixme("completing one session of several leaves the task itself unfinished", async ({ page }) => {
-    // Today finishing any one session marks the whole task completed in Today's Tasks, while its other sessions are still to do.
+  test("completing one session of several leaves the task itself unfinished", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00", pomodoros: 2 });
     await calendarBlocks(page, "Write report").first().getByRole("button", { name: "Complete Write report", exact: true }).click();
     await expect(calendarBlocks(page, "Write report").getByRole("button", { name: "Undo complete Write report" })).toHaveCount(1);

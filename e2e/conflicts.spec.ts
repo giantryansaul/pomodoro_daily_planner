@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addEvent, addTask, calendarBlocks, openApp } from "./support/app";
+import { addEvent, addTask, blockTimeRange, calendarBlocks, openApp } from "./support/app";
 
 /** Moves "Design review" on top of the "Write report" session by editing its times on the calendar. */
 async function makeOverlap(page: import("@playwright/test").Page): Promise<void> {
@@ -36,11 +36,16 @@ test.describe("timeline conflicts", () => {
     await expect(calendarBlocks(page, "Design review")).toContainClass("calendar-block-conflict");
   });
 
-  test("regenerate timeline clears the banner and keeps both items", async ({ page }) => {
+  test("a clash is left for the person to fix, and clears once the event moves away", async ({ page }) => {
     await makeOverlap(page);
-    await page.getByRole("alert").getByRole("button", { name: "Regenerate Timeline" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    expect((await blockTimeRange(calendarBlocks(page, "Write report"))).start).toBe("03:00 PM");
+
+    await calendarBlocks(page, "Design review").getByRole("button", { name: "Edit Design review" }).click();
+    await page.getByLabel("Timeline start time").fill("16:00");
+    await page.getByLabel("Timeline end time").fill("17:00");
+    await page.getByRole("button", { name: "Save timeline label" }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(1);
-    await expect(calendarBlocks(page, "Design review")).toHaveCount(1);
+    expect((await blockTimeRange(calendarBlocks(page, "Write report"))).start).toBe("03:00 PM");
   });
 });

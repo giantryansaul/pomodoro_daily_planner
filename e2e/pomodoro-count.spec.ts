@@ -6,10 +6,11 @@ test.describe("pomodoro count", () => {
     await openApp(page);
   });
 
-  test("add pomodoro adds one session for that task", async ({ page }) => {
+  test("add pomodoro raises the estimate and leaves the new session to be placed", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00", pomodoros: 2 });
     await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(3);
+    await expect(taskRow(page, "Write report")).toContainText("2 of 3 on calendar");
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(2);
   });
 
   test("remove pomodoro removes one session for that task", async ({ page }) => {
@@ -24,7 +25,7 @@ test.describe("pomodoro count", () => {
     await expect(row.getByRole("button", { name: "Remove pomodoro" })).toBeDisabled();
     for (let count = 2; count <= 5; count += 1) {
       await row.getByRole("button", { name: "Add pomodoro" }).click();
-      await expect(calendarBlocks(page, "Write report")).toHaveCount(count);
+      await expect(row).toContainText(`1 of ${count} on calendar`);
     }
     await expect(row.getByRole("button", { name: "Add pomodoro" })).toBeDisabled();
     await expect(row.getByRole("button", { name: "Remove pomodoro" })).toBeEnabled();
@@ -33,7 +34,7 @@ test.describe("pomodoro count", () => {
   test("changing one task's count leaves other tasks alone", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00", pomodoros: 2 });
     await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(3);
+    await expect(taskRow(page, "Write report")).toContainText("2 of 3 on calendar");
     await expect(calendarBlocks(page, "Inbox zero")).toHaveCount(1);
     await expect(calendarBlocks(page, "Exercise")).toHaveCount(1);
   });
@@ -49,8 +50,9 @@ test.describe("pomodoro count", () => {
   test("the count survives a reload", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00", pomodoros: 2 });
     await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(3);
+    await expect(taskRow(page, "Write report")).toContainText("2 of 3 on calendar");
     await reloadApp(page);
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(3);
+    await expect(taskRow(page, "Write report")).toContainText("2 of 3 on calendar");
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(2);
   });
 });
