@@ -27,7 +27,7 @@ Run via `npm run test` (Vitest). Lives in [`src/planner/placement.test.ts`](../s
 
 ### 2) Storage and dayStore behavior
 
-`src/dayStore.ts` is the only module that mutates `localStorage`. Tests live in `src/dayStore.test.ts` and cover:
+`src/dayStore.ts` is the only module that mutates `localStorage`. Covered by [`src/dayStore.test.ts`](../src/dayStore.test.ts) (Vitest, with an in-memory `Storage`):
 
 - First-run seeding of day boundary defaults and the 4 recurring templates.
 - `addTask` leaves the task off the calendar; `placeTask` places only the pomodoros not yet on it, with the spill rule and the day end.
@@ -37,8 +37,6 @@ Run via `npm run test` (Vitest). Lives in [`src/planner/placement.test.ts`](../s
 - `replaceEvents` deduplicates by `title|start|end`.
 - `resetDay` clears completion and the timer and puts every task back on the list; `clearDay` re-materializes recurring from active templates.
 - `markBlockCompleted` flips the block and, for a focus block, its source task. A break never changes a task's status.
-
-Use a thin localStorage stub (e.g. `vitest-localstorage-mock` or a hand-rolled in-memory `Storage`) when this layer is added.
 
 ### 3) Frontend component tests (deferred)
 
@@ -52,24 +50,47 @@ There is currently no component-test runner configured. When component tests are
 - The drag preview and the note show how many pomodoros won't fit before the day end.
 - The next-open-slot band names the first task needing placement and is gone when every task is placed.
 
-### 4) End-to-end smoke (manual)
+### 4) Browser tests (automated)
 
-- A new day lists tasks off the calendar (`Not on calendar`); dragging one onto the calendar shows a preview, and dropping places it.
-- Adding a task from an empty slot places it there; pomodoros that would overlap something on the calendar land after it.
-- The next-open-slot band sits in the first free 30 minutes after now, names the first unplaced task, and clicking it places that task. With every task placed there is no band.
-- Adding an event over a placed task leaves the task where it is and shows the clash.
-- **Back to list** takes a task's planned pomodoros off the calendar.
-- Reloading the page moves nothing and does not duplicate events.
-- Timeline ordering places earlier events and blocks before later ones.
-- Refresh during active timer keeps expected active block.
-- User can complete recurring checklist and see persisted state after refresh.
-- `localStorage` clear returns the app to first-run defaults.
+Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e/), one file per area, and run against the production build.
+
+| Spec | Covers |
+| --- | --- |
+| `first-run.spec.ts` | Date header, the four default recurring items, recurring items already on the calendar, idle timer. |
+| `day-times.spec.ts` | Day start and end in Options, the calendar's hour range, Reset day returning tasks to the list, persistence. |
+| `tasks.spec.ts` | Add from an empty slot, cancel, remove, rename, make recurring and back. |
+| `events.spec.ts` | Add, default length, scheduling around events, edit times, remove, make recurring and back. |
+| `placement.spec.ts` | Adding from the list, dragging onto the calendar with a preview, pomodoros landing after an event, the next-open-slot band, Back to list. |
+| `pomodoro-count.spec.ts` | Add and remove pomodoros, what is left to place, the 1 and 5 limits, recurring rows, persistence. |
+| `timer.spec.ts` | Start, countdown, pause, resume, reset, next break, skip, play from the calendar, reload. |
+| `completion.spec.ts` | Complete and undo from the list and the calendar, the timer moving on, persistence. |
+| `conflicts.spec.ts` | The conflict banner, marked blocks, clashes left for the person to fix. |
+| `drag-resize.spec.ts` | Dragging an event to a new time, five-minute marks, resizing by its bottom edge. |
+| `options.spec.ts` | Themes, closing the panel, Reset day, Clear day. |
+| `calendar-import.spec.ts` | Importing an `.ics`, locked imported events, re-import, remove, bad files. |
+| `persistence.spec.ts` | Reload keeps tasks and events; a new browser profile starts from defaults. |
+
+Rules for these tests:
+
+- **Held clock.** `openApp` (in `e2e/support/app.ts`) starts every test at Monday 15 June 2026, 9:00 AM Pacific and holds the clock there. Move time with `advance(page, seconds)`. The browser's locale and timezone are fixed in `playwright.config.ts`.
+- **Find things the way a person does:** by role and accessible name, scoped to the row or calendar block with the title. Add an accessible name to the app rather than a test id.
+- **Each test starts from first-run defaults** (a fresh browser profile).
+- **Behaviour that looks wrong is not asserted as correct.** Write the test for what should happen, mark it `test.fixme` with a comment saying what happens today, and raise it. The report lists these as "skipped · known issue".
+
+`e2e/readme-screenshot.spec.ts` is not a product test: it builds the demo day for the README screenshot. It runs in CI's `e2e` job, so a change that breaks it blocks the merge instead of leaving a stale picture.
+
+Still manual:
+
+- How the app looks: layout, spacing and colour in each theme.
+- Real Google Calendar exports (the automated test uses a small hand-written `.ics`).
+- Browsers other than Chromium, and small screens.
 
 ## Acceptance checklist before feature handoff
 
 - [ ] Requirements updated if behavior changed.
 - [ ] Unit tests added for new planner or dayStore logic.
-- [ ] `npm run lint` and `npm run test` are green.
+- [ ] `npm run lint`, `npm run test` and `npm run test:e2e` are green.
+- [ ] Browser tests added or updated for changed UI behavior.
 - [ ] Manual verification notes captured for UI behavior.
 - [ ] No data-loss regressions in refresh scenarios.
 - [ ] Storage shape changes documented in `docs/architecture.md` and bump `pomDay.schemaVersion` if breaking.

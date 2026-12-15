@@ -4,6 +4,8 @@ Browser-only Pomodoro day planner (React 19 + TypeScript + Vite, `localStorage`-
 
 Node comes from nvm (`.nvmrc`); in a fresh shell run `. ~/.nvm/nvm.sh && nvm use` before `npm` commands.
 
+Checks: `npm run lint`, `npm run build`, `npm run test` (Vitest), `npm run test:e2e` (Playwright; first run needs `npx playwright install chromium`). CI requires all four on a PR. Browser-test rules are in `docs/test-plan.md`, layer 4.
+
 ## Agent skills
 
 ### Issue tracker

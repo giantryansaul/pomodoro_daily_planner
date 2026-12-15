@@ -52,6 +52,8 @@ export type TimerCardVariant = Block["blockType"] | "empty" | "recurring_focus";
 
 export type TimerCardProps = {
   title: ReactNode;
+  /** Accessible name for the card as a whole. */
+  ariaLabel?: string;
   variant: TimerCardVariant;
   timeText: string;
   labelText?: string;

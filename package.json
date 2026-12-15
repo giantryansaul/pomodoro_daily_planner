@@ -12,7 +12,12 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test --project=app",
+    "test:e2e:ui": "playwright test --project=app --ui",
+    "screenshot": "playwright test --project=screenshot",
+    "test:unit:json": "vitest run --reporter=default --reporter=json --outputFile=test-results/vitest.json",
+    "test:report": "npm run test:unit:json; playwright test; node scripts/build-test-report.mjs --out test-report --vitest test-results/vitest.json --playwright test-results/playwright.json --playwright-report playwright-report --screenshots test-results/screenshots"
   },
   "keywords": [
     "productivity",
@@ -29,6 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.25.1",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.15.29",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.2",

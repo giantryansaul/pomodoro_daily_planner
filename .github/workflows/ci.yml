@@ -1,0 +1,194 @@
+name: CI
+
+# Checks every pull request and every change to main, then publishes a readable test report
+# (and, from main, the README screenshot) to GitHub Pages. See docs/test-plan.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A newer push to a pull request replaces its older run. A run on main is never stopped part-way,
+  # though a run still waiting its turn is dropped when a newer one arrives. Closing a pull request
+  # stops its run too: pr-report-cleanup.yml shares this group.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Where GitHub Pages serves the gh-pages branch. The only place CI spells this address out.
+  PAGES_BASE_URL: https://giantryansaul.github.io/pomodoro_daily_planner
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit:json
+      - name: Keep the results for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-results
+          path: test-results/vitest.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      - name: Reuse downloaded browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium and its system libraries
+        run: npx playwright install --with-deps chromium
+      # Both projects: the product tests ("app") and the README screenshot ("screenshot").
+      - run: npx playwright test
+      - name: Keep the results for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: |
+            playwright-report/
+            test-results/playwright.json
+            test-results/screenshots/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Not a required check: a problem publishing the report must never block a merge.
+  report:
+    needs: [unit, e2e]
+    # Run after failures too: that is when the report is most useful.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the report to the gh-pages branch
+      pull-requests: write # comment on the pull request
+      pages: write # ask Pages to rebuild
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      # Forks and Dependabot get a read-only token, so they cannot publish; their report is an artifact only.
+      CAN_PUBLISH: ${{ github.event_name == 'push' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Fetch unit test results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: unit-results
+          path: artifacts/unit
+      - name: Fetch browser test results
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: e2e-results
+          path: artifacts/e2e
+      - name: Build the report
+        env:
+          # Quoted on purpose: in YAML an unquoted " #" starts a comment and would cut this value short.
+          REPORT_REF_LABEL: "${{ github.event_name == 'pull_request' && format('PR #{0}', github.event.pull_request.number) || 'main' }}"
+          REPORT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPORT_COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.event.pull_request.head.sha || github.sha }}
+          REPORT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_URL: ${{ env.CAN_PUBLISH == 'true' && format('{0}/{1}/', env.PAGES_BASE_URL, github.event_name == 'pull_request' && format('pr/{0}', github.event.pull_request.number) || 'main') || '' }}
+        run: |
+          node scripts/build-test-report.mjs \
+            --out test-report \
+            --vitest artifacts/unit/vitest.json \
+            --playwright artifacts/e2e/test-results/playwright.json \
+            --playwright-report artifacts/e2e/playwright-report \
+            --screenshots artifacts/e2e/test-results/screenshots
+          cat test-report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Attach the report to this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: test-report/
+          retention-days: 14
+      - name: Publish the main report and the README screenshot
+        if: ${{ env.CAN_PUBLISH == 'true' && github.event_name == 'push' }}
+        run: |
+          bash scripts/publish-pages.sh put test-report main
+          # Only replace the README screenshot when this run produced one; otherwise the last good one stays.
+          if [ -f test-report/screenshots/pomday-light.png ] && [ -f test-report/screenshots/pomday-dark.png ]; then
+            bash scripts/publish-pages.sh put test-report/screenshots screenshots
+          fi
+      - name: Publish this pull request's report
+        if: ${{ env.CAN_PUBLISH == 'true' && github.event_name == 'pull_request' }}
+        env:
+          # Before main has published a screenshot, the first pull request's one stands in for it.
+          SEED_SCREENSHOTS_FROM: test-report/screenshots
+        run: bash scripts/publish-pages.sh put test-report "pr/$PR_NUMBER"
+      - name: Ask Pages to rebuild
+        if: ${{ env.CAN_PUBLISH == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Harmless when Pages has not been switched on yet, or when the push already started a build.
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || echo "::notice::Could not request a Pages build (is Pages enabled for the gh-pages branch?)"
+      - name: Link the report from the pull request
+        if: ${{ env.CAN_PUBLISH == 'true' && github.event_name == 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- pomday-test-report -->'
+          {
+            echo "$marker"
+            cat test-report/summary.md
+            echo
+            echo "[Workflow run]($RUN_URL)"
+          } > comment.md
+          # One comment per pull request, updated in place on every run.
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+            --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | sed -n 1p)"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@comment.md --silent
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@comment.md --silent
+          fi
