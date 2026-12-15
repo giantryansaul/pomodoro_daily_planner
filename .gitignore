@@ -37,3 +37,7 @@ coverage
 /test-results/
 /test-report/
 /blob-report/
+
+# Claude Code: per-machine files. Shared skills in .claude/skills are committed.
+.claude/worktrees/
+.claude/settings.local.json
