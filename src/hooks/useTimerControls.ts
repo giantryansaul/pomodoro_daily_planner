@@ -1,12 +1,13 @@
 import { useMemo } from "react";
 import { dayStore } from "../dayStore";
 import { PLANNER_DATE_ISO } from "../planner/constants";
-import { useTimerTick } from "./useTimerTick";
+import { useTimerClock } from "./useTimerClock";
 import {
   durationInSeconds,
   isNonPomodoroTimelineBlock,
   pomodoroSessionContext,
 } from "../planner/blocks";
+import { elapsedSecondsAt, pauseSession, runSession } from "../planner/timerSession";
 import type { TimerCardVariant } from "../planner/types";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
 
@@ -37,7 +38,7 @@ export type UseTimerControlsArgs = {
 };
 
 export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerControlsArgs): UseTimerControlsResult {
-  useTimerTick(setTimer);
+  const nowMs = useTimerClock(timer?.state === "running");
 
   const firstRunnableBlock = useMemo(
     () => orderedTimeline.find((block) => !isNonPomodoroTimelineBlock(block) && block.status !== "completed"),
@@ -63,14 +64,14 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
     })();
 
     const displayedBlockDurationSeconds = durationInSeconds(displayedBlock);
-    const displayedElapsedSeconds = activeBlock ? (timer?.elapsedSeconds ?? 0) : 0;
+    const displayedElapsedSeconds = activeBlock && timer ? elapsedSecondsAt(timer, nowMs) : 0;
     const remainingSeconds = Math.max(displayedBlockDurationSeconds - displayedElapsedSeconds, 0);
     const progressPercent =
       displayedBlockDurationSeconds > 0 ? Math.min((displayedElapsedSeconds / displayedBlockDurationSeconds) * 100, 100) : 0;
     const almostDone = displayedBlockDurationSeconds > 0 && remainingSeconds <= displayedBlockDurationSeconds * 0.2;
 
     return { variant, label, remainingSeconds, progressPercent, almostDone };
-  }, [activeBlock, displayedBlock, orderedTimeline, timer?.elapsedSeconds]);
+  }, [activeBlock, displayedBlock, nowMs, orderedTimeline, timer]);
 
   async function persistTimer(next: TimerSession): Promise<void> {
     await dayStore.upsertTimerSession(PLANNER_DATE_ISO, next);
@@ -78,7 +79,7 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
 
   async function playBlock(blockId: string): Promise<void> {
     if (!timer) return;
-    const next = { ...timer, activeBlockId: blockId, state: "running" as const, elapsedSeconds: 0 };
+    const next = runSession(timer, blockId, Date.now());
     setTimer(next);
     await persistTimer(next);
   }
@@ -86,7 +87,7 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
   async function startTimer(): Promise<void> {
     if (!timer) return;
     if (timer.state === "paused" && timer.activeBlockId) {
-      const next = { ...timer, state: "running" as const };
+      const next = runSession(timer, timer.activeBlockId, Date.now(), timer.elapsedSeconds);
       setTimer(next);
       await persistTimer(next);
       return;
@@ -108,19 +109,14 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
 
     const keepElapsed =
       timer.state === "idle" && timer.activeBlockId === targetBlock.id && timer.elapsedSeconds > 0;
-    const next = {
-      ...timer,
-      activeBlockId: targetBlock.id,
-      state: "running" as const,
-      elapsedSeconds: keepElapsed ? timer.elapsedSeconds : 0,
-    };
+    const next = runSession(timer, targetBlock.id, Date.now(), keepElapsed ? timer.elapsedSeconds : 0);
     setTimer(next);
     await persistTimer(next);
   }
 
   async function togglePause(): Promise<void> {
     if (!timer || timer.state !== "running") return;
-    const next: TimerSession = { ...timer, state: "paused" };
+    const next = pauseSession(timer, Date.now());
     setTimer(next);
     await persistTimer(next);
   }
@@ -131,12 +127,9 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
     const nextFocus = orderedTimeline
       .slice(currentIndex + 1)
       .find((block) => block.blockType === "focus" && block.status !== "completed");
-    const next = {
-      ...timer,
-      activeBlockId: nextFocus?.id ?? null,
-      elapsedSeconds: 0,
-      state: nextFocus ? ("running" as const) : ("completed" as const),
-    };
+    const next: TimerSession = nextFocus
+      ? runSession(timer, nextFocus.id, Date.now())
+      : { ...timer, activeBlockId: null, state: "completed", startedAt: null, elapsedSeconds: 0 };
     setTimer(next);
     await persistTimer(next);
   }
@@ -154,7 +147,7 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
 
   async function resetPomodoroTimer(): Promise<void> {
     if (!timer || !timer.activeBlockId) return;
-    const next: TimerSession = { ...timer, elapsedSeconds: 0, state: "paused" };
+    const next: TimerSession = { ...timer, state: "paused", startedAt: null, elapsedSeconds: 0 };
     setTimer(next);
     await persistTimer(next);
   }

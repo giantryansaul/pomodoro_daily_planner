@@ -13,6 +13,7 @@ import {
   MIN_POMODORO,
   PLANNER_DATE_ISO,
 } from "../planner/constants";
+import { runSession } from "../planner/timerSession";
 import { clampRecurringPomosForUi, normalizeRecurring, recurringTaskEndFromStart } from "../planner/recurring";
 import type { CalendarItem, RecurringItemTimed, TimelineEditDraft } from "../planner/types";
 import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, timeInputFromIso } from "../planner/time";
@@ -87,12 +88,9 @@ export function useTimelineActions({
       const nextBlock = refreshed
         .slice(currentIndex + 1)
         .find((block) => !isNonPomodoroTimelineBlock(block) && block.status !== "completed");
-      session = {
-        ...timerData.session,
-        activeBlockId: nextBlock?.id ?? null,
-        elapsedSeconds: 0,
-        state: nextBlock ? "running" : "completed",
-      };
+      session = nextBlock
+        ? runSession(timerData.session, nextBlock.id, Date.now())
+        : { ...timerData.session, activeBlockId: null, state: "completed", startedAt: null, elapsedSeconds: 0 };
       await dayStore.upsertTimerSession(PLANNER_DATE_ISO, session);
     }
     setTimer(session);

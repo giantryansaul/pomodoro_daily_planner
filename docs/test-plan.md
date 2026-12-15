@@ -62,7 +62,7 @@ Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e
 | `events.spec.ts` | Add, default length, scheduling around events, edit times, remove, make recurring and back. |
 | `placement.spec.ts` | Adding from the list, dragging onto the calendar with a preview, pomodoros landing after an event, the next-open-slot band, Back to list. |
 | `pomodoro-count.spec.ts` | Add and remove pomodoros, what is left to place, the 1 and 5 limits, recurring rows, persistence. |
-| `timer.spec.ts` | Start, countdown, pause, resume, reset, next break, skip, play from the calendar, reload. |
+| `timer.spec.ts` | Start, countdown, pause, resume, reset, next break, skip, play from the calendar, reload, slowed background ticks, edits to the day leaving a running timer alone. |
 | `completion.spec.ts` | Complete and undo from the list and the calendar, the timer moving on, persistence. |
 | `conflicts.spec.ts` | The conflict banner, marked blocks, clashes left for the person to fix. |
 | `drag-resize.spec.ts` | Dragging an event to a new time, five-minute marks, resizing by its bottom edge. |

@@ -108,7 +108,7 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 - **DailyRecurringItem**: day-specific recurring instance materialized from a template.
 - **FixedEvent**: immutable day constraint (for example a meeting), not a task.
 - **ScheduleBlock**: focus, break, fixed_event, or recurring_event entry on the day timeline; carries a `status` (`planned`/`completed`/`skipped`).
-- **TimerSession**: live execution cursor and elapsed-seconds counter for the day.
+- **TimerSession**: live execution cursor for the day. While running, elapsed time is `elapsedSeconds` (run before the last start) plus the time since `startedAt`; pausing folds that into `elapsedSeconds`. It follows the clock, so it keeps counting while the tab is closed or in the background.
 
 ## dayStore surface
 

@@ -5,6 +5,7 @@ import { DEFAULT_DAY_END_TIME, DEFAULT_DAY_START_TIME, PLANNER_DATE_ISO } from "
 import { mapStoreEventsToClientRows, mapStoreTasksToClientRows } from "../planner/bootstrapMappers";
 import { normalizeRecurring } from "../planner/recurring";
 import { sortByStartTime } from "../planner/blocks";
+import { runSession } from "../planner/timerSession";
 import type { EventInput, RecurringItemTimed, TaskInput } from "../planner/types";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
 
@@ -58,8 +59,16 @@ export function useDayBootstrap({
     setRecurring(normalizeRecurring(recurringData.recurring));
     setEvents(mapStoreEventsToClientRows(eventsData.events));
 
+    // Sessions saved before start times were recorded: count on from now, or they would never move.
+    let timerSession = timerData.session;
+    const { state, startedAt, activeBlockId, elapsedSeconds } = timerSession;
+    if (state === "running" && !startedAt && activeBlockId) {
+      timerSession = runSession(timerSession, activeBlockId, Date.now(), elapsedSeconds);
+      await dayStore.upsertTimerSession(dateIso, timerSession);
+    }
+
     setTimeline(sortByStartTime(timelineData.blocks));
-    setTimer(timerData.session);
+    setTimer(timerSession);
     setLoading(false);
   }, [
     setTasks,
