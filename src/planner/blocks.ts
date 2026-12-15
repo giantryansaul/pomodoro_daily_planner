@@ -77,3 +77,18 @@ export function blocksAreAdjacent(left: Block, right: Block): boolean {
 export function rangesOverlap(startA: number, endA: number, startB: number, endB: number): boolean {
   return startA < endB && startB < endA;
 }
+
+/** "Back to list" shows on a one-off task's pomodoro that is not done yet; it only takes planned pomodoros off. */
+export function showsBackToList(block: Block): boolean {
+  return (
+    block.blockType === "focus"
+    && Boolean(block.sourceTaskId)
+    && !block.sourceDailyRecurringId
+    && block.status !== "completed"
+  );
+}
+
+/** Label of a calendar block's trash action: on a task's pomodoro it deletes the whole task, so it says so. */
+export function calendarDeleteActionLabel(block: Block): "Delete task" | "Remove from calendar" {
+  return block.blockType === "focus" && block.sourceTaskId ? "Delete task" : "Remove from calendar";
+}

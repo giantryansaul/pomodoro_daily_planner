@@ -15,19 +15,17 @@ import {
 } from "../planner/constants";
 import { clampRecurringPomosForUi, normalizeRecurring, recurringTaskEndFromStart } from "../planner/recurring";
 import type { CalendarItem, RecurringItemTimed, TimelineEditDraft } from "../planner/types";
-import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, minutesFromDayStart, timeInputFromIso } from "../planner/time";
+import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, timeInputFromIso } from "../planner/time";
 import type { DayCalendarActions, DayCalendarEdit } from "../planner/DayCalendar";
 import type { TimerColumnTaskActions } from "../planner/TimerColumn";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
-import { snapMinutesToNearestSlot } from "../planner/calendar";
+import { itemSpanMinutes, movedStartIso } from "../planner/calendarItemLayout";
 
 export type UseTimelineActionsArgs = {
   orderedTimeline: Block[];
   recurring: RecurringItemTimed[];
   setRecurring: React.Dispatch<React.SetStateAction<RecurringItemTimed[]>>;
   setTimeline: React.Dispatch<React.SetStateAction<Block[]>>;
-  setUnscheduledCount: React.Dispatch<React.SetStateAction<number>>;
-  dayStartTime: string;
   dayEndTime: string;
   timer: TimerSession | null;
   setTimer: React.Dispatch<React.SetStateAction<TimerSession | null>>;
@@ -44,6 +42,8 @@ export type UseTimelineActionsResult = {
   clearTimelineEdit: () => void;
   submitCalendarSlotEvent: (draft: { title: string; startHhmm: string; endHhmm: string } | null) => Promise<void>;
   submitCalendarSlotTask: (draft: { title: string; startHhmm: string; estimatedPomodoros: number } | null) => Promise<void>;
+  /** Drop of a task dragged from the list: places its remaining pomodoros from `startIso`. */
+  placeDraggedTask: (taskId: string, startIso: string) => Promise<void>;
 };
 
 export function useTimelineActions({
@@ -51,8 +51,6 @@ export function useTimelineActions({
   recurring,
   setRecurring,
   setTimeline,
-  setUnscheduledCount,
-  dayStartTime,
   dayEndTime,
   timer,
   setTimer,
@@ -134,10 +132,12 @@ export function useTimelineActions({
             if (entry.id === block.id) {
               return { ...entry, label: nextLabel, startTimeIso, endTimeIso: focusEndTimeIso };
             }
-            if (entry.blockType === "break" && blocksAreAdjacent(block, entry)) {
+            if (entry.blockType === "break" && blocksAreAdjacent(block, entry)
+              && entry.sourceTaskId === block.sourceTaskId
+              && entry.sourceDailyRecurringId === block.sourceDailyRecurringId) {
               return { ...entry, startTimeIso: focusEndTimeIso, endTimeIso: breakEndTimeIso };
             }
-            if (block.sourceTaskId && entry.sourceTaskId === block.sourceTaskId) {
+            if (block.sourceTaskId && entry.sourceTaskId === block.sourceTaskId && entry.blockType === "focus") {
               return { ...entry, label: nextLabel };
             }
             if (
@@ -168,9 +168,7 @@ export function useTimelineActions({
   const commitCalendarMove = useCallback(async (item: CalendarItem, deltaMinutes: number): Promise<void> => {
     if (deltaMinutes === 0) return;
     const block = item.block;
-    const startMin = minutesFromDayStart(block.startTimeIso) + deltaMinutes;
-    const startHhmm = snapMinutesToNearestSlot(startMin);
-    const startTimeIso = isoAtPlannerDayTime(startHhmm);
+    const startTimeIso = movedStartIso(block.startTimeIso, deltaMinutes, itemSpanMinutes(item));
 
     if (item.kind === "focus-session") {
       const actualBreakEnd = item.breakBlock ? addMinutesIso(addMinutesIso(startTimeIso, 25), 5) : addMinutesIso(startTimeIso, 25);
@@ -205,68 +203,56 @@ export function useTimelineActions({
   }, [refreshEventsFromStore, refreshTimelineAndRelated, setTimer]);
 
   const promoteAdhocTaskToRecurring = useCallback(async (serverId: string): Promise<void> => {
-    const res = await dayStore.promoteTaskToRecurringTemplate(PLANNER_DATE_ISO, serverId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.promoteTaskToRecurringTemplate(PLANNER_DATE_ISO, serverId);
+    if (!res.ok) return;
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
+
+  const addTask = useCallback(async (title: string, pomodoros: number): Promise<void> => {
+    const res = await dayStore.addTask(PLANNER_DATE_ISO, { title, estimatedPomodoros: pomodoros });
+    if (!res.ok) return;
+    await refreshTasksFromStore();
+  }, [refreshTasksFromStore]);
+
+  const moveTaskBackToList = useCallback(async (taskId: string): Promise<void> => {
+    const res = await dayStore.unplaceTask(PLANNER_DATE_ISO, taskId);
+    if (!res.ok) return;
+    await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const removeAdhocTask = useCallback(async (serverId: string): Promise<void> => {
-    const res = await dayStore.removeTaskById(PLANNER_DATE_ISO, serverId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.removeTaskById(PLANNER_DATE_ISO, serverId);
+    if (!res.ok) return;
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const promoteFixedEventToRecurring = useCallback(async (eventId: string): Promise<void> => {
-    const res = await dayStore.promoteFixedEventToRecurringTemplate(PLANNER_DATE_ISO, eventId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.promoteFixedEventToRecurringTemplate(PLANNER_DATE_ISO, eventId);
+    if (!res.ok) return;
     await Promise.all([refreshEventsFromStore(), refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
-  }, [dayEndTime, dayStartTime, refreshEventsFromStore, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshEventsFromStore, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const demoteRecurringTaskRow = useCallback(async (dailyRecurringId: string): Promise<void> => {
-    const res = await dayStore.demoteRecurringTaskToOneOff(PLANNER_DATE_ISO, dailyRecurringId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.demoteRecurringTaskToOneOff(PLANNER_DATE_ISO, dailyRecurringId);
+    if (!res.ok) return;
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const demoteRecurringCalendarRow = useCallback(async (dailyRecurringId: string): Promise<void> => {
-    const res = await dayStore.demoteRecurringCalendarToOneOff(PLANNER_DATE_ISO, dailyRecurringId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.demoteRecurringCalendarToOneOff(PLANNER_DATE_ISO, dailyRecurringId);
+    if (!res.ok) return;
     await Promise.all([refreshEventsFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshEventsFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshEventsFromStore, refreshTimelineAndRelated, setTimer]);
 
   const removeFixedEventRow = useCallback(async (serverId: string): Promise<void> => {
-    const res = await dayStore.removeFixedEventById(PLANNER_DATE_ISO, serverId, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
-    if (!res.ok || !res.result) return;
-    setUnscheduledCount(res.result.unscheduledTasks.length);
+    const res = await dayStore.removeFixedEventById(PLANNER_DATE_ISO, serverId);
+    if (!res.ok) return;
     await Promise.all([refreshEventsFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshEventsFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshEventsFromStore, refreshTimelineAndRelated, setTimer]);
 
   const deleteRecurringTemplateForItem = useCallback(async (templateId: string, title: string): Promise<void> => {
     const confirmed = window.confirm(
-      `Delete recurring template "${title}"? It is removed for future days and the timeline is regenerated when one exists.`,
+      `Delete recurring template "${title}"? It is removed for future days and its blocks leave today's calendar.`,
     );
     if (!confirmed) return;
     await dayStore.deleteRecurringTemplate(PLANNER_DATE_ISO, templateId);
@@ -275,22 +261,14 @@ export function useTimelineActions({
 
   const removeCalendarBlock = useCallback(async (block: Block): Promise<void> => {
     if (block.sourceTaskId) {
-      const res = await dayStore.removeTaskById(PLANNER_DATE_ISO, block.sourceTaskId, {
-        dayStartTimeHhmm: dayStartTime,
-        dayEndTimeHhmm: dayEndTime,
-      });
-      if (!res.ok || !res.result) return;
-      setUnscheduledCount(res.result.unscheduledTasks.length);
+      const res = await dayStore.removeTaskById(PLANNER_DATE_ISO, block.sourceTaskId);
+      if (!res.ok) return;
       await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
       return;
     }
     if (block.sourceEventId) {
-      const res = await dayStore.removeFixedEventById(PLANNER_DATE_ISO, block.sourceEventId, {
-        dayStartTimeHhmm: dayStartTime,
-        dayEndTimeHhmm: dayEndTime,
-      });
-      if (!res.ok || !res.result) return;
-      setUnscheduledCount(res.result.unscheduledTasks.length);
+      const res = await dayStore.removeFixedEventById(PLANNER_DATE_ISO, block.sourceEventId);
+      if (!res.ok) return;
       await Promise.all([refreshEventsFromStore(), refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
       return;
     }
@@ -299,7 +277,7 @@ export function useTimelineActions({
       if (!row) return;
       await deleteRecurringTemplateForItem(row.recurringTemplateId, row.titleSnapshot);
     }
-  }, [dayEndTime, dayStartTime, deleteRecurringTemplateForItem, recurring, refreshEventsFromStore, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [deleteRecurringTemplateForItem, recurring, refreshEventsFromStore, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const handleCalendarRepeatClick = useCallback(async (block: Block): Promise<void> => {
     if (block.blockType === "fixed_event" && block.sourceEventId) {
@@ -334,10 +312,7 @@ export function useTimelineActions({
   }, [refreshTasksFromStore, setTimeline, setTimer]);
 
   const adjustTimelineTaskPomodoros = useCallback(async (serverId: string, delta: number): Promise<void> => {
-    const { ok } = await dayStore.adjustTaskEstimatedPomodoros(PLANNER_DATE_ISO, serverId, delta, {
-      dayStartTimeHhmm: dayStartTime,
-      dayEndTimeHhmm: dayEndTime,
-    });
+    const { ok } = await dayStore.adjustTaskEstimatedPomodoros(PLANNER_DATE_ISO, serverId, delta);
     if (!ok) return;
     const [, timelineData, timerData] = await Promise.all([
       refreshTasksFromStore(),
@@ -346,9 +321,9 @@ export function useTimelineActions({
     ]);
     setTimeline(sortByStartTime(timelineData.blocks));
     setTimer(timerData.session);
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, setTimeline, setTimer]);
+  }, [refreshTasksFromStore, setTimeline, setTimer]);
 
-  const commitRecurringPomodorosCount = useCallback(async (item: RecurringItemTimed, count: number, regenerateTimeline: boolean): Promise<void> => {
+  const commitRecurringPomodorosCount = useCallback(async (item: RecurringItemTimed, count: number): Promise<void> => {
     const pomos = Math.min(MAX_POMODORO, Math.max(MIN_POMODORO, count));
     const startH = item.startTimeSnapshotHhmm ?? DEFAULT_RECURRING_START_TIME;
     const merged: RecurringItemTimed = {
@@ -366,18 +341,14 @@ export function useTimelineActions({
         estimatedPomodoros: pomos,
       },
     ]);
-    if (regenerateTimeline) {
-      const planData = await dayStore.generatePlan(PLANNER_DATE_ISO, { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime });
-      setUnscheduledCount(planData.unscheduledTasks.length);
-      await Promise.all([refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
-    }
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+    await Promise.all([refreshTimelineAndRelated(setTimer), refreshTasksFromStore()]);
+  }, [refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
-  const adjustRecurringPomodorosByDelta = useCallback(async (item: RecurringItemTimed, delta: number, regenerateTimeline: boolean): Promise<void> => {
+  const adjustRecurringPomodorosByDelta = useCallback(async (item: RecurringItemTimed, delta: number): Promise<void> => {
     const current = clampRecurringPomosForUi(item.estimatedPomodoros);
     const next = Math.min(MAX_POMODORO, Math.max(MIN_POMODORO, current + delta));
     if (next === current) return;
-    await commitRecurringPomodorosCount(item, next, regenerateTimeline);
+    await commitRecurringPomodorosCount(item, next);
   }, [commitRecurringPomodorosCount]);
 
   const setTimelineRecurringCompletion = useCallback(async (dailyRecurringRowId: string, completed: boolean): Promise<void> => {
@@ -390,35 +361,31 @@ export function useTimelineActions({
     if (!draft?.title.trim()) return;
     const { title, startHhmm, endHhmm } = draft;
     const safeEnd = clampEventEndTime(startHhmm, endHhmm);
-    const result = await dayStore.appendFixedEventAndGeneratePlan(
-      PLANNER_DATE_ISO,
-      {
-        title: title.trim(),
-        startTimeIso: `${PLANNER_DATE_ISO}T${startHhmm}:00`,
-        endTimeIso: `${PLANNER_DATE_ISO}T${safeEnd}:00`,
-      },
-      { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime },
-    );
-    if (result.ok && result.result) {
-      setUnscheduledCount(result.result.unscheduledTasks.length);
-    }
+    await dayStore.appendFixedEvent(PLANNER_DATE_ISO, {
+      title: title.trim(),
+      startTimeIso: `${PLANNER_DATE_ISO}T${startHhmm}:00`,
+      endTimeIso: `${PLANNER_DATE_ISO}T${safeEnd}:00`,
+    });
     await Promise.all([refreshEventsFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshEventsFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [refreshEventsFromStore, refreshTimelineAndRelated, setTimer]);
 
   const submitCalendarSlotTask = useCallback(async (draft: { title: string; startHhmm: string; estimatedPomodoros: number } | null): Promise<void> => {
     if (!draft?.title.trim()) return;
     const { title, startHhmm, estimatedPomodoros } = draft;
-    const res = await dayStore.appendTaskWithPreferredStart(
+    await dayStore.appendTaskWithPreferredStart(
       PLANNER_DATE_ISO,
       { title: title.trim(), estimatedPomodoros },
       startHhmm,
-      { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime },
+      dayEndTime,
     );
-    if (res.ok && res.result) {
-      setUnscheduledCount(res.result.unscheduledTasks.length);
-    }
     await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
-  }, [dayEndTime, dayStartTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer, setUnscheduledCount]);
+  }, [dayEndTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
+
+  const placeDraggedTask = useCallback(async (taskId: string, startIso: string): Promise<void> => {
+    const { ok } = await dayStore.placeTask(PLANNER_DATE_ISO, taskId, startIso, dayEndTime);
+    if (!ok) return;
+    await Promise.all([refreshTasksFromStore(), refreshTimelineAndRelated(setTimer)]);
+  }, [dayEndTime, refreshTasksFromStore, refreshTimelineAndRelated, setTimer]);
 
   const dayCalendarEdit: DayCalendarEdit = useMemo(() => ({
     editingTimelineBlockId,
@@ -435,18 +402,21 @@ export function useTimelineActions({
     onRevertBlock: revertBlockFromCalendar,
     onCalendarRepeatClick: handleCalendarRepeatClick,
     onRemoveCalendarBlock: removeCalendarBlock,
+    onMoveTaskBackToList: (taskId) => { void moveTaskBackToList(taskId); },
     onCommitCalendarMove: commitCalendarMove,
     onCommitEventResize: handleCommitEventResize,
     onOpenSlotAddEvent: () => {},
     onOpenSlotAddTask: () => {},
-  }), [commitCalendarMove, completeBlock, handleCalendarRepeatClick, handleCommitEventResize, playBlock, removeCalendarBlock, revertBlockFromCalendar]);
+  }), [commitCalendarMove, completeBlock, handleCalendarRepeatClick, handleCommitEventResize, moveTaskBackToList, playBlock, removeCalendarBlock, revertBlockFromCalendar]);
 
   const timerColumnTaskActions: TimerColumnTaskActions = useMemo(() => ({
+    onAddTask: (title, pomodoros) => { void addTask(title, pomodoros); },
+    onMoveTaskBackToList: (taskId) => { void moveTaskBackToList(taskId); },
     onAdjustTimelineTaskPomodoros: (serverId, delta) => { void adjustTimelineTaskPomodoros(serverId, delta); },
     onPromoteAdhocTaskToRecurring: (serverId) => { void promoteAdhocTaskToRecurring(serverId); },
     onRemoveAdhocTask: (serverId) => { void removeAdhocTask(serverId); },
     onSetTimelineTaskCompletion: (serverId, completed) => { void setTimelineTaskCompletion(serverId, completed); },
-    onAdjustRecurringPomodorosByDelta: (item, delta, regenerateTimeline) => { void adjustRecurringPomodorosByDelta(item, delta, regenerateTimeline); },
+    onAdjustRecurringPomodorosByDelta: (item, delta) => { void adjustRecurringPomodorosByDelta(item, delta); },
     onDemoteRecurringTaskRow: (id) => { void demoteRecurringTaskRow(id); },
     onDeleteRecurringTemplateForItem: (templateId, title) => { void deleteRecurringTemplateForItem(templateId, title); },
     onSetTimelineRecurringCompletion: (dailyRecurringRowId, completed) => { void setTimelineRecurringCompletion(dailyRecurringRowId, completed); },
@@ -454,6 +424,8 @@ export function useTimelineActions({
     onRemoveFixedEventRow: (serverId) => { void removeFixedEventRow(serverId); },
     onDemoteRecurringCalendarRow: (id) => { void demoteRecurringCalendarRow(id); },
   }), [
+    addTask,
+    moveTaskBackToList,
     adjustRecurringPomodorosByDelta,
     adjustTimelineTaskPomodoros,
     deleteRecurringTemplateForItem,
@@ -474,6 +446,7 @@ export function useTimelineActions({
     clearTimelineEdit,
     submitCalendarSlotEvent,
     submitCalendarSlotTask,
+    placeDraggedTask,
   };
 }
 

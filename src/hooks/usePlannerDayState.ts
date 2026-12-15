@@ -24,7 +24,6 @@ export type UsePlannerDayState = {
   recurringCalendarRows: RecurringItemTimed[];
   events: EventInput[];
   timeline: Block[];
-  unscheduledCount: number;
   dayStartTime: string;
   dayEndTime: string;
   dayEndOptions: string[];
@@ -34,7 +33,6 @@ export type UsePlannerDayState = {
   setRecurring: Dispatch<SetStateAction<RecurringItemTimed[]>>;
   setEvents: Dispatch<SetStateAction<EventInput[]>>;
   setTimeline: Dispatch<SetStateAction<Block[]>>;
-  setUnscheduledCount: Dispatch<SetStateAction<number>>;
   setDayStartTime: Dispatch<SetStateAction<string>>;
   setDayEndTime: Dispatch<SetStateAction<string>>;
 
@@ -44,7 +42,6 @@ export type UsePlannerDayState = {
 
   handleDayStartTimeChange: (nextStartTime: string) => void;
   handleDayEndTimeChange: (nextEndTime: string) => void;
-  regenerateTimeline: (setTimer: Dispatch<SetStateAction<TimerSession | null>>, clearTimelineEdit: () => void) => Promise<void>;
   resetDay: (setTimer: Dispatch<SetStateAction<TimerSession | null>>, clearTimelineEdit: () => void) => Promise<void>;
   clearDay: (setTimer: Dispatch<SetStateAction<TimerSession | null>>, clearTimelineEdit: () => void) => Promise<void>;
 };
@@ -58,7 +55,6 @@ export function usePlannerDayState(
   const [timeline, setTimeline] = useState<Block[]>([]);
   const [dayStartTime, setDayStartTime] = useState(DEFAULT_DAY_START_TIME);
   const [dayEndTime, setDayEndTime] = useState(DEFAULT_DAY_END_TIME);
-  const [unscheduledCount, setUnscheduledCount] = useState(0);
 
   const { loadDay, loading } = useDayBootstrap({
     setTasks,
@@ -66,7 +62,6 @@ export function usePlannerDayState(
     setEvents,
     setTimeline,
     setTimer,
-    setUnscheduledCount,
     setDayStartTime,
     setDayEndTime,
   });
@@ -156,47 +151,18 @@ export function usePlannerDayState(
     setTimerInner(timerData.session);
   }, []);
 
-  const runDayRebuild = useCallback(async (
-    endpoint: "generate-plan" | "regenerate" | "reset-and-generate",
-    setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
-    clearTimelineEdit: () => void,
-  ): Promise<void> => {
-    const plannerWindow = { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime };
-    const planData =
-      endpoint === "reset-and-generate"
-        ? await dayStore.resetAndGenerate(PLANNER_DATE_ISO, plannerWindow)
-        : endpoint === "regenerate"
-          ? await dayStore.regenerateTimeline(PLANNER_DATE_ISO, plannerWindow)
-          : await dayStore.generatePlan(PLANNER_DATE_ISO, plannerWindow);
-    setUnscheduledCount(planData.unscheduledTasks.length);
-    const [timelineData, recurringData, timerData] = await Promise.all([
-      dayStore.getTimeline(PLANNER_DATE_ISO),
-      dayStore.getRecurring(PLANNER_DATE_ISO),
-      dayStore.getTimerSession(PLANNER_DATE_ISO),
-    ]);
-    setTimeline(sortByStartTime(timelineData.blocks));
-    setRecurring(normalizeRecurring(recurringData.recurring));
-    setTimerInner(timerData.session);
-    await refreshTasksFromStore();
-    await refreshEventsFromStore();
-    clearTimelineEdit();
-  }, [dayEndTime, dayStartTime, refreshEventsFromStore, refreshTasksFromStore]);
-
-  const regenerateTimeline = useCallback(async (
-    setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
-    clearTimelineEdit: () => void,
-  ): Promise<void> => {
-    await runDayRebuild("regenerate", setTimerInner, clearTimelineEdit);
-  }, [runDayRebuild]);
-
   const resetDay = useCallback(async (
     setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
     clearTimelineEdit: () => void,
   ): Promise<void> => {
-    const confirmed = window.confirm("Reset this day and regenerate the timeline from scratch?");
+    const confirmed = window.confirm(
+      "Reset this day? Every task goes back to the list, completions and the timer are cleared, and recurring items return to their set times.",
+    );
     if (!confirmed) return;
-    await runDayRebuild("reset-and-generate", setTimerInner, clearTimelineEdit);
-  }, [runDayRebuild]);
+    await dayStore.resetDay(PLANNER_DATE_ISO);
+    await Promise.all([refreshTimelineAndRelated(setTimerInner), refreshTasksFromStore(), refreshEventsFromStore()]);
+    clearTimelineEdit();
+  }, [refreshEventsFromStore, refreshTasksFromStore, refreshTimelineAndRelated]);
 
   const clearDay = useCallback(async (
     setTimerInner: Dispatch<SetStateAction<TimerSession | null>>,
@@ -205,28 +171,13 @@ export function usePlannerDayState(
     const confirmed = window.confirm("Clear today's tasks and manually added events, and reset recurring tasks to defaults? Imported calendar events are kept.");
     if (!confirmed) return;
     const clearData = await dayStore.clearDay(PLANNER_DATE_ISO);
-    setTasks([]);
-    setEvents([]);
-    setTimeline([]);
+    setTasks(mapStoreTasksToClientRows(clearData.tasks));
+    setEvents(mapStoreEventsToClientRows(clearData.events));
+    setTimeline(sortByStartTime(clearData.timeline));
     setRecurring(normalizeRecurring(clearData.recurring));
     setTimerInner(clearData.session);
-    setUnscheduledCount(0);
     clearTimelineEdit();
-    const planData = await dayStore.generatePlan(PLANNER_DATE_ISO, { dayStartTimeHhmm: dayStartTime, dayEndTimeHhmm: dayEndTime });
-    setUnscheduledCount(planData.unscheduledTasks.length);
-    const [timelineData, tasksReload, recurringReload, eventsReload, timerReload] = await Promise.all([
-      dayStore.getTimeline(PLANNER_DATE_ISO),
-      dayStore.getTasks(PLANNER_DATE_ISO),
-      dayStore.getRecurring(PLANNER_DATE_ISO),
-      dayStore.getEvents(PLANNER_DATE_ISO),
-      dayStore.getTimerSession(PLANNER_DATE_ISO),
-    ]);
-    setTimeline(sortByStartTime(timelineData.blocks));
-    setTasks(mapStoreTasksToClientRows(tasksReload.tasks));
-    setRecurring(normalizeRecurring(recurringReload.recurring));
-    setEvents(mapStoreEventsToClientRows(eventsReload.events));
-    setTimerInner(timerReload.session);
-  }, [dayEndTime, dayStartTime]);
+  }, []);
 
   return {
     loading,
@@ -236,7 +187,6 @@ export function usePlannerDayState(
     recurringCalendarRows,
     events,
     timeline,
-    unscheduledCount,
     dayStartTime,
     dayEndTime,
     dayEndOptions,
@@ -246,7 +196,6 @@ export function usePlannerDayState(
     setRecurring,
     setEvents,
     setTimeline,
-    setUnscheduledCount,
     setDayStartTime,
     setDayEndTime,
 
@@ -256,7 +205,6 @@ export function usePlannerDayState(
 
     handleDayStartTimeChange,
     handleDayEndTimeChange,
-    regenerateTimeline,
     resetDay,
     clearDay,
   };

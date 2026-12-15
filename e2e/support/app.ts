@@ -64,14 +64,18 @@ function minutesOf(hhmm: string): number {
   return hours * 60 + minutes;
 }
 
+/** Distance in pixels from the top of the day calendar to `hhmm` (24-hour "HH:MM"). */
+async function calendarOffset(page: Page, hhmm: string): Promise<number> {
+  return ((minutesOf(hhmm) - (await firstCalendarHour(page)) * 60) / 60) * HOUR_HEIGHT_PX;
+}
+
 /**
  * Hovers the middle of the half-hour slot starting at `hhmm` (24-hour "HH:MM"), then lets the
  * 70 ms hover delay elapse so the "Add event / Add task" popover opens.
  */
 export async function hoverEmptySlot(page: Page, hhmm: string): Promise<void> {
   const grid = dayCalendar(page);
-  const startHour = await firstCalendarHour(page);
-  const y = ((minutesOf(hhmm) - startHour * 60 + 15) / 60) * HOUR_HEIGHT_PX;
+  const y = (await calendarOffset(page, hhmm)) + HOUR_HEIGHT_PX / 4;
   const box = await grid.boundingBox();
   if (!box) throw new Error("The day calendar is not visible");
   await grid.hover({ position: { x: box.width - 24, y } });
@@ -90,6 +94,31 @@ export async function addTask(page: Page, task: NewTask): Promise<void> {
   await dialog.getByRole("button", { name: "Add task" }).click();
   await expect(dialog).toBeHidden();
   await expect(taskRow(page, task.title)).toBeVisible();
+}
+
+/** Adds a task from the form above Today's Tasks, which leaves it off the calendar. */
+export async function addTaskToList(page: Page, task: { title: string; pomodoros?: number }): Promise<void> {
+  await page.getByLabel("New task title").fill(task.title);
+  for (let count = 1; count < (task.pomodoros ?? 1); count += 1) {
+    await page.getByRole("button", { name: "More pomodoros" }).click();
+  }
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(taskRow(page, task.title)).toBeVisible();
+}
+
+/**
+ * Picks a task up by its drag handle and holds it over the calendar at `hhmm`, without letting go.
+ * Finish with `page.mouse.up()`. The time must be on screen when the page is scrolled to the top.
+ */
+export async function dragTaskOver(page: Page, title: string, hhmm: string): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const handle = await taskRow(page, title).getByRole("button", { name: "Drag to calendar" }).boundingBox();
+  const grid = await dayCalendar(page).boundingBox();
+  if (!handle || !grid) throw new Error("The drag handle or the day calendar is not visible");
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  // A pixel past the line, so rounding cannot land on the mark before it.
+  await page.mouse.move(grid.x + grid.width / 2, grid.y + (await calendarOffset(page, hhmm)) + 1, { steps: 12 });
 }
 
 export type NewEvent = { title: string; start: string; end: string };

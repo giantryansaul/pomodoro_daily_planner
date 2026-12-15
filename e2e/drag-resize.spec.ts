@@ -32,6 +32,13 @@ test.describe("dragging and resizing on the calendar", () => {
     await expect(eventRow(page, "Design review")).toContainText("4:00 PM–5:00 PM");
   });
 
+  test("an event can be dropped on a five-minute mark", async ({ page }) => {
+    const block = calendarBlocks(page, "Design review");
+    await dragVertically(page, block.getByText("Design review", { exact: true }), (HOUR_PX * 5) / 60);
+    await expect.poll(async () => (await blockTimeRange(block)).start).toBe("03:05 PM");
+    expect((await blockTimeRange(block)).end).toBe("04:05 PM");
+  });
+
   test("dragging an event's bottom edge down makes it longer", async ({ page }) => {
     const block = calendarBlocks(page, "Design review");
     await dragVertically(page, page.getByRole("separator", { name: "Resize Design review" }), HOUR_PX / 2);

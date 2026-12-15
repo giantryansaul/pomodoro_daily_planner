@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addTask, calendarBlocks, openApp, openOptions, reloadApp, blockTimeRange } from "./support/app";
+import { addTask, calendarBlocks, openApp, openOptions, reloadApp, blockTimeRange, taskRow } from "./support/app";
 
 function axis(page: Page) {
   return page.getByTestId("calendar-axis");
@@ -61,7 +61,7 @@ test.describe("day start and end times", () => {
     await expect(panel.getByLabel("Day end")).toHaveValue("20:30");
   });
 
-  test("reset day replans one-off tasks inside the new day window", async ({ page }) => {
+  test("reset day puts one-off tasks back on the list instead of planning them", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "08:00" });
     expect((await blockTimeRange(calendarBlocks(page, "Write report"))).start).toBe("08:00 AM");
 
@@ -70,9 +70,8 @@ test.describe("day start and end times", () => {
     page.once("dialog", (dialog) => void dialog.accept());
     await panel.getByRole("button", { name: "Reset day" }).click();
 
-    await expect
-      .poll(async () => (await blockTimeRange(calendarBlocks(page, "Write report"))).startMin)
-      .toBeGreaterThanOrEqual(9 * 60);
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
+    await expect(taskRow(page, "Write report")).toContainText("Not on calendar");
   });
 
   test("day times survive a reload", async ({ page }) => {

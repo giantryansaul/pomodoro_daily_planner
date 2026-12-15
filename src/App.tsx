@@ -1,17 +1,23 @@
 import type { CSSProperties } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
 import { ConflictBanner } from "./planner/ConflictBanner";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import { PLANNER_DATE_ISO } from "./planner/constants";
-import { DayCalendar } from "./planner/DayCalendar";
+import { keyboardPlacementStartIso, nextOpenSlotBand } from "./planner/nextSlotBand";
+import { busyRangesFromTimeline, nextOpenSlot } from "./planner/placement";
+import { firstTaskWithRoom, focusBlockCountsByTaskId } from "./planner/taskPlacement";
+import { DayCalendar, type GhostPomodoro } from "./planner/DayCalendar";
+import { useListTaskDrag } from "./planner/dayCalendar/useListTaskDrag";
 import {
   sortByStartTime,
 } from "./planner/blocks";
 import { TimerColumn } from "./planner/TimerColumn";
 import type { TimerCardVariant } from "./planner/types";
 import {
+  formatTime,
+  isoAtDateHhmm,
   minutesFromDayStart,
   parseHhmmToMinutes,
 } from "./planner/time";
@@ -37,6 +43,7 @@ function App() {
     estimatedPomodoros: number;
   } | null>(null);
 
+  const calendarGridRef = useRef<HTMLDivElement | null>(null);
   const planner = usePlannerDayState(setTimer);
   const orderedTimeline = useMemo(() => sortByStartTime(planner.timeline), [planner.timeline]);
   const timerControls = useTimerControls({ orderedTimeline, timer, setTimer });
@@ -45,8 +52,6 @@ function App() {
     recurring: planner.recurring,
     setRecurring: planner.setRecurring,
     setTimeline: planner.setTimeline,
-    setUnscheduledCount: planner.setUnscheduledCount,
-    dayStartTime: planner.dayStartTime,
     dayEndTime: planner.dayEndTime,
     timer,
     setTimer,
@@ -57,13 +62,10 @@ function App() {
   });
 
   const calendarImport = useCalendarImport({
-    dayStartTime: planner.dayStartTime,
-    dayEndTime: planner.dayEndTime,
     events: planner.events,
     setTimer,
     refreshEventsFromStore: planner.refreshEventsFromStore,
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
-    setUnscheduledCount: planner.setUnscheduledCount,
     clearTimelineEdit: timelineActions.clearTimelineEdit,
   });
 
@@ -93,6 +95,54 @@ function App() {
     () => new Set(planner.events.filter((e) => e.imported && e.serverId).map((e) => e.serverId as string)),
     [planner.events],
   );
+
+  const dayEndIso = isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayEndTime);
+  const { listDrag, beginListTaskDrag } = useListTaskDrag({
+    calendarGridRef,
+    calendarBounds,
+    timeline: planner.timeline,
+    dateIso: PLANNER_DATE_ISO,
+    dayEndIso,
+    onDrop: timelineActions.placeDraggedTask,
+  });
+  const openSlot = useMemo(
+    () => nextOpenSlot({
+      nowMs: nowTick,
+      dayStartMs: new Date(isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayStartTime)).getTime(),
+      dayEndMs: new Date(dayEndIso).getTime(),
+      busy: busyRangesFromTimeline(planner.timeline),
+    }),
+    [dayEndIso, nowTick, planner.dayStartTime, planner.timeline],
+  );
+  const nextSlotProp = useMemo(
+    () => nextOpenSlotBand(openSlot, firstTaskWithRoom(planner.tasks, focusBlockCountsByTaskId(planner.timeline))),
+    [openSlot, planner.tasks, planner.timeline],
+  );
+  const { placeDraggedTask } = timelineActions;
+  /** Enter or Space on a task's drag handle places it at the next open slot, as the band's click does. */
+  const placeTaskFromKeyboard = useCallback((taskId: string, clickDetail: number) => {
+    const startIso = keyboardPlacementStartIso(clickDetail, openSlot);
+    if (startIso) void placeDraggedTask(taskId, startIso);
+  }, [openSlot, placeDraggedTask]);
+  const nextOpenSlotForCalendar = useMemo(
+    () => nextSlotProp && {
+      startIso: nextSlotProp.startIso,
+      endIso: nextSlotProp.endIso,
+      taskTitle: nextSlotProp.taskTitle,
+      onPlace: () => void placeDraggedTask(nextSlotProp.taskId, nextSlotProp.startIso),
+    },
+    [nextSlotProp, placeDraggedTask],
+  );
+  const ghostPomodoros = useMemo((): GhostPomodoro[] => {
+    if (!listDrag?.preview) return [];
+    return listDrag.preview.placed.map((pomodoro) => ({
+      startIso: new Date(pomodoro.focusStartMs).toISOString(),
+      endIso: new Date(pomodoro.breakEndMs).toISOString(),
+      label: listDrag.title,
+    }));
+  }, [listDrag]);
+  const unplacedCount = listDrag?.preview?.unplacedCount ?? 0;
+  const ghostNote = unplacedCount > 0 ? `${unplacedCount} won't fit before ${formatTime(dayEndIso)}` : null;
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -126,12 +176,9 @@ function App() {
 
       <section className="execution">
           <div className="timeline panel">
-            {planner.unscheduledCount > 0 && <p className="warning">{planner.unscheduledCount} tasks could not be fully scheduled.</p>}
-            <ConflictBanner
-              conflicts={timelineConflicts}
-              onRegenerate={() => void planner.regenerateTimeline(setTimer, timelineActions.clearTimelineEdit)}
-            />
+            <ConflictBanner conflicts={timelineConflicts} />
             <DayCalendar
+              calendarGridRef={calendarGridRef}
               timer={timer}
               view={{
                 calendarBounds,
@@ -140,6 +187,7 @@ function App() {
                 calendarNowLineStyle,
                 conflictItemIds,
                 importedEventIds,
+                dayEndTime: planner.dayEndTime,
               }}
               actions={{
                 ...timelineActions.dayCalendarActions,
@@ -147,6 +195,10 @@ function App() {
                 onOpenSlotAddTask: (draft) => setSlotAddTaskOpen(draft),
               }}
               edit={timelineActions.dayCalendarEdit}
+              listDragActive={listDrag != null}
+              ghostPomodoros={ghostPomodoros}
+              ghostNote={ghostNote}
+              nextOpenSlot={nextOpenSlotForCalendar}
             />
 
           </div>
@@ -211,8 +263,14 @@ function App() {
               recurringTaskRows: planner.recurringTaskRows,
               recurringCalendarRows: planner.recurringCalendarRows,
               events: planner.events,
+              timeline: planner.timeline,
             }}
             taskActions={timelineActions.timerColumnTaskActions}
+            taskDrag={{
+              draggingTaskId: listDrag?.taskId ?? null,
+              onBeginTaskDrag: beginListTaskDrag,
+              onActivateTaskHandle: placeTaskFromKeyboard,
+            }}
           />
 
         </section>

@@ -1,5 +1,5 @@
-import { Apple, Coffee, Pause, Play, Repeat, RotateCcw, SkipForward, Trash2 } from "lucide-react";
-import type { TimerSession } from "../types";
+import { Apple, Circle, CircleDot, Coffee, GripVertical, Pause, Play, Repeat, RotateCcw, SkipForward, Trash2 } from "lucide-react";
+import type { ScheduleBlock, TimerSession } from "../types";
 import {
   DEFAULT_RECURRING_CALENDAR_END_TIME,
   DEFAULT_RECURRING_CALENDAR_START_TIME,
@@ -10,7 +10,9 @@ import { IconActionButton } from "./IconActionButton";
 import { clampRecurringPomosForUi } from "./recurring";
 import type { EventInput, RecurringItemTimed, TaskInput, TimerCardVariant } from "./types";
 import { formatSelectTime, formatTimer } from "./time";
+import { focusBlockCountsByTaskId, placementLabel, taskPlacementStatus } from "./taskPlacement";
 import { TimerCard } from "./TimerCard";
+import { AddTaskForm } from "./timerColumn/AddTaskForm";
 import { CompletionToggle } from "./timerColumn/CompletionToggle";
 import { PomodoroAdjustButtons } from "./timerColumn/PomodoroAdjustButtons";
 import { RowIconButtons } from "./timerColumn/RowIconButtons";
@@ -38,14 +40,17 @@ export type TimerColumnLists = {
   recurringTaskRows: RecurringItemTimed[];
   recurringCalendarRows: RecurringItemTimed[];
   events: EventInput[];
+  timeline: ScheduleBlock[];
 };
 
 export type TimerColumnTaskActions = {
+  onAddTask: (title: string, pomodoros: number) => void;
+  onMoveTaskBackToList: (taskId: string) => void;
   onAdjustTimelineTaskPomodoros: (serverId: string, delta: number) => void;
   onPromoteAdhocTaskToRecurring: (serverId: string) => void;
   onRemoveAdhocTask: (serverId: string) => void;
   onSetTimelineTaskCompletion: (serverId: string, completed: boolean) => void;
-  onAdjustRecurringPomodorosByDelta: (item: RecurringItemTimed, delta: number, regenerateTimeline: boolean) => void;
+  onAdjustRecurringPomodorosByDelta: (item: RecurringItemTimed, delta: number) => void;
   onDemoteRecurringTaskRow: (id: string) => void;
   onDeleteRecurringTemplateForItem: (templateId: string, title: string) => void;
   onSetTimelineRecurringCompletion: (dailyRecurringRowId: string, completed: boolean) => void;
@@ -54,18 +59,29 @@ export type TimerColumnTaskActions = {
   onDemoteRecurringCalendarRow: (id: string) => void;
 };
 
+/** Dragging a task row's handle onto the calendar. */
+export type TimerColumnTaskDrag = {
+  draggingTaskId: string | null;
+  onBeginTaskDrag: (event: React.PointerEvent, task: { taskId: string; title: string; remaining: number }) => void;
+  /** A click on the handle; `clickDetail` 0 (Enter or Space) places the task at the next open slot. */
+  onActivateTaskHandle: (taskId: string, clickDetail: number) => void;
+};
+
 export type TimerColumnProps = {
   timer: TimerColumnTimerState;
   timerActions: TimerColumnTimerActions;
   lists: TimerColumnLists;
   taskActions: TimerColumnTaskActions;
+  taskDrag: TimerColumnTaskDrag;
 };
 
-export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerColumnProps) {
+export function TimerColumn({ timer, timerActions, lists, taskActions, taskDrag }: TimerColumnProps) {
   const { session, variant, label, remainingSeconds, progressPercent, almostDone } = timer;
   const { onStartTimer, onTogglePause, onResetPomodoroTimer, onGoToNextBreak, onSkipToNextFocus } = timerActions;
-  const { dateIso, tasks, recurringTaskRows, recurringCalendarRows, events } = lists;
+  const { dateIso, tasks, recurringTaskRows, recurringCalendarRows, events, timeline } = lists;
+  const focusCounts = focusBlockCountsByTaskId(timeline);
   const {
+    onAddTask,
     onAdjustTimelineTaskPomodoros,
     onPromoteAdhocTaskToRecurring,
     onRemoveAdhocTask,
@@ -142,17 +158,50 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
         />
         <div className="panel timeline-task-list">
           <h4>Today&apos;s Tasks</h4>
+          <AddTaskForm onAdd={onAddTask} />
           <ul className="timeline-task-list-items" aria-label="Today's tasks">
             {tasks
               .filter((task) => task.serverId)
               .map((task) => {
                 const pomos = task.estimatedPomodoros ?? 1;
+                const placement = taskPlacementStatus(task, focusCounts.get(task.serverId as string) ?? 0);
+                const markerLabel = placementLabel(placement);
+                const canDrag = placement.state === "not_placed" || placement.state === "partial";
+                const isDragging = taskDrag.draggingTaskId === task.serverId;
                 return (
-                  <li key={task.serverId} className="timeline-task-list-row">
+                  <li
+                    key={task.serverId}
+                    className={`timeline-task-list-row is-${placement.state.replace("_", "-")}${isDragging ? " is-dragging" : ""}`}
+                  >
                     <div className="timeline-task-list-main">
-                      <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
-                        {task.title}
-                      </span>
+                      <div className="task-title-line">
+                        {canDrag && (
+                          <button
+                            type="button"
+                            className="task-drag-handle"
+                            aria-label="Drag to calendar"
+                            onPointerDown={(event) => taskDrag.onBeginTaskDrag(event, {
+                              taskId: task.serverId as string,
+                              title: task.title,
+                              remaining: placement.total - placement.placed,
+                            })}
+                            onClick={(event) => taskDrag.onActivateTaskHandle(task.serverId as string, event.detail)}
+                          >
+                            <GripVertical size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                        <span className={task.status === "completed" ? "timeline-task-title is-completed" : "timeline-task-title"}>
+                          {task.title}
+                        </span>
+                      </div>
+                      {markerLabel && (
+                        <span className={`task-placement-marker is-${placement.state.replace("_", "-")}`}>
+                          {placement.state === "partial"
+                            ? <CircleDot size={12} aria-hidden="true" />
+                            : <Circle size={12} aria-hidden="true" />}
+                          {markerLabel}
+                        </span>
+                      )}
                       <PomodoroAdjustButtons
                         disableAdd={pomos >= MAX_POMODORO}
                         disableRemove={pomos <= MIN_POMODORO}
@@ -164,7 +213,8 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                       actions={[
                         {
                           ariaLabel: "Make recurring",
-                          title: "Make recurring",
+                          title: placement.placed === 0 ? "Put it on the calendar first" : "Make recurring",
+                          disabled: placement.placed === 0,
                           onPress: () => onPromoteAdhocTaskToRecurring(task.serverId as string),
                           icon: <Repeat size={16} aria-hidden="true" />,
                         },
@@ -200,8 +250,8 @@ export function TimerColumn({ timer, timerActions, lists, taskActions }: TimerCo
                     <PomodoroAdjustButtons
                       disableAdd={pomos >= MAX_POMODORO}
                       disableRemove={pomos <= MIN_POMODORO}
-                      onAdd={() => onAdjustRecurringPomodorosByDelta(item, 1, true)}
-                      onRemove={() => onAdjustRecurringPomodorosByDelta(item, -1, true)}
+                      onAdd={() => onAdjustRecurringPomodorosByDelta(item, 1)}
+                      onRemove={() => onAdjustRecurringPomodorosByDelta(item, -1)}
                     />
                   </div>
                   <RowIconButtons

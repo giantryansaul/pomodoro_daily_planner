@@ -116,14 +116,3 @@ export interface EventInput {
   startTimeIso: string;
   endTimeIso: string;
 }
-
-export interface UnscheduledTask {
-  taskId: string;
-  title: string;
-  reason: string;
-}
-
-export interface PlannerResult {
-  blocks: ScheduleBlock[];
-  unscheduledTasks: UnscheduledTask[];
-}

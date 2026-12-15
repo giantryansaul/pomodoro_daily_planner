@@ -36,9 +36,9 @@ test.describe("tasks", () => {
     await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
   });
 
-  test("removing a session from the calendar removes the whole task", async ({ page }) => {
+  test("deleting a task from one of its sessions removes the whole task", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00", pomodoros: 2 });
-    await calendarBlocks(page, "Write report").first().getByRole("button", { name: "Remove from calendar" }).click();
+    await calendarBlocks(page, "Write report").first().getByRole("button", { name: "Delete task" }).click();
     await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
     await expect(taskRow(page, "Write report")).toHaveCount(0);
   });
