@@ -2,6 +2,7 @@ import type { TimerCardProps } from "./types";
 
 export function TimerCard({
   title,
+  ariaLabel,
   variant,
   timeText,
   labelText,
@@ -14,7 +15,7 @@ export function TimerCard({
   const hasProgress = typeof progressPercent === "number";
 
   return (
-    <div className={`panel timer-card timer-card-${variant}`}>
+    <div className={`panel timer-card timer-card-${variant}`} role="group" aria-label={ariaLabel}>
       <h3>{title}</h3>
       {labelText && <p className="timer-card-label"><strong>{labelText}</strong></p>}
       <p className="timer-card-time">{timeText}</p>
