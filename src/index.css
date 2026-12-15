@@ -721,50 +721,90 @@ ol {
   letter-spacing: -0.08em;
 }
 
-.conflict-banner {
+.overlap-notice {
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 1rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--danger);
+  border-radius: 12px;
+}
+
+.overlap-notice-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  margin-bottom: 1rem;
-  color: var(--danger-ink);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: 14px;
+  gap: 0.4rem;
+  margin: 0;
   font-weight: 800;
 }
 
-.conflict-banner-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-width: 0;
+.overlap-notice-title svg {
+  flex-shrink: 0;
+  color: var(--danger);
 }
 
-.conflict-banner-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0;
+.overlap-notice-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0;
   padding: 0;
   list-style: none;
 }
 
-.conflict-banner .conflict-banner-jump {
-  padding: 0.2rem 0.55rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--danger-ink, #7f1d1d);
-  background: transparent;
-  border: 1px solid var(--danger-border, #fecaca);
-  border-radius: 999px;
+.overlap-notice-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
 }
 
-.calendar-block.calendar-block-conflict {
-  outline: 2px solid var(--danger, #dc2626);
-  outline-offset: 1px;
-  z-index: 2;
+.overlap-notice-text {
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.overlap-notice .overlap-notice-jump {
+  min-height: 0;
+  padding: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+}
+
+.overlap-notice .overlap-notice-jump:hover {
+  text-decoration: underline;
+}
+
+.overlap-notice-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.overlap-notice-fixes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0.3rem 0.6rem;
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--sunken);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.overlap-notice-fixes button:hover {
+  background: var(--hover);
 }
 
 .done {
@@ -916,6 +956,74 @@ ol {
   outline: 3px solid var(--planning-accent);
   outline-offset: 2px;
   z-index: 5;
+}
+
+/* After the recurring and active outlines, and at least as specific: an overlap is always outlined in red. */
+.calendar-block.calendar-block-conflict.calendar-block-conflict {
+  outline: 2px solid var(--danger);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.calendar-block.active.calendar-block-conflict {
+  box-shadow: inset 0 0 0 3px var(--planning-accent);
+}
+
+/* Side by side with what it overlaps: name over time, and smaller buttons, so nothing is painted over. */
+.calendar-block-narrow {
+  container-type: inline-size;
+}
+
+.calendar-block-narrow .calendar-title-row {
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.calendar-block-narrow .calendar-title-row > * {
+  max-width: 100%;
+}
+
+.calendar-block-narrow .calendar-title-row strong {
+  font-size: 0.72rem;
+}
+
+.calendar-block-narrow .calendar-time-apple {
+  width: 12px;
+  height: 12px;
+}
+
+.calendar-block-narrow .calendar-actions {
+  gap: 0.1rem;
+}
+
+.calendar-block-narrow .calendar-actions button {
+  min-width: 1.6rem;
+  min-height: 1.6rem;
+  padding: 0.2rem;
+}
+
+.calendar-block-narrow .calendar-break-segment {
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+/* Three or more side by side: the name matters more than buttons the task list also has. */
+@container (max-width: 260px) {
+  .calendar-block-session .calendar-action-in-list {
+    display: none;
+  }
+}
+
+/* Small screens: room for the name and Play only. The rest comes back once the overlap is cleared. */
+@container (max-width: 170px) {
+  .calendar-block-session .calendar-actions > :not(.calendar-action-play) {
+    display: none;
+  }
 }
 
 .calendar-block.editing {

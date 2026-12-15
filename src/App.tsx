@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildCalendarItems, conflictingItemIds, findTimelineConflicts } from "./planner/calendar";
-import { ConflictBanner } from "./planner/ConflictBanner";
+import { OverlapNotice } from "./planner/OverlapNotice";
+import { overlappingTasks } from "./planner/overlaps";
 import { CalendarSlotEventModal } from "./planner/CalendarSlotEventModal";
 import { CalendarSlotTaskModal } from "./planner/CalendarSlotTaskModal";
 import { PLANNER_DATE_ISO } from "./planner/constants";
@@ -97,6 +98,16 @@ function App() {
   );
 
   const dayEndIso = isoAtDateHhmm(PLANNER_DATE_ISO, planner.dayEndTime);
+  const overlaps = useMemo(
+    () => overlappingTasks({
+      conflicts: timelineConflicts,
+      timeline: planner.timeline,
+      nowMs: nowTick,
+      dayEndMs: new Date(dayEndIso).getTime(),
+    }),
+    [dayEndIso, nowTick, planner.timeline, timelineConflicts],
+  );
+  const brokenItems = useMemo(() => timelineConflicts.filter((conflict) => !conflict.other), [timelineConflicts]);
   const { listDrag, beginListTaskDrag } = useListTaskDrag({
     calendarGridRef,
     calendarBounds,
@@ -176,7 +187,12 @@ function App() {
 
       <section className="execution">
           <div className="timeline panel">
-            <ConflictBanner conflicts={timelineConflicts} />
+            <OverlapNotice
+              tasks={overlaps}
+              broken={brokenItems}
+              onMove={(moves) => void timelineActions.moveOverlappingSessions(moves)}
+              onRemoveFromCalendar={(taskId) => void timelineActions.moveTaskBackToList(taskId)}
+            />
             <DayCalendar
               calendarGridRef={calendarGridRef}
               timer={timer}

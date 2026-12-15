@@ -53,4 +53,9 @@ Store methods that add, remove or change tasks, events or recurring items run it
 
 ## Clashes
 
-Clashes are shown, not fixed. Overlapping blocks get the clash highlight and the conflict banner. Nothing re-plans to clear them.
+Clashes are shown, and nothing moves until the user picks a fix. Every overlapping block gets a red outline, and a message above the calendar lists each overlapping task once (`src/planner/overlaps.ts`) with its fixes:
+
+- **Move to a time:** puts the task's overlapping planned pomodoros in the first free time after the overlap that is not already past, with the spill rule. Once nothing fits before the day end, it offers the first free time after the overlap, even if that has passed. Pomodoros that do not overlap, and completed ones, stay put. Not offered when there is no room.
+- **Remove from calendar:** the same as **Back to list**, for one-off tasks only. A recurring task would be laid out again at the next sync.
+
+Events are never moved by a fix: the user moves those.

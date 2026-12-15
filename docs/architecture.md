@@ -130,6 +130,7 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 | `getTimeline` | Return the day's `timeline` slice. |
 | `markBlockCompleted` | Mark a timeline block (and any source task) completed. |
 | `updateFocusSession` / `updateTimelineEvent` | Inline-edit a focus block + adjacent break, or a fixed event. |
+| `moveFocusSessions` | Move several focus blocks at once, each with its own break; all or nothing. Used by the overlap fixes. |
 | `getTimerSession` / `upsertTimerSession` | Read or upsert the per-day execution timer. |
 | `getCalendarImportRecord` / `saveCalendarImportPrefs` | Read the import record (defaults when absent) or save the dialog's picks, `includeFree` and owner email. |
 | `importCalendarEvents` | Merge today's imported pieces into today; park the next 6 days in `pending`; set `lastImportedAt`. |

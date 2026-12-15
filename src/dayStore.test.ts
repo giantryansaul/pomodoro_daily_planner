@@ -137,6 +137,28 @@ describe("dayStore task placement", () => {
     expect(tasks.map((t) => t.id)).toEqual([taskId]);
   });
 
+  it("moveFocusSessions moves each pomodoro with its own break, even into a place another one is leaving", async () => {
+    const taskId = await addAndPlace("Report", 2, "09:00");
+    const [first, second] = (await focusBlocksFor("Report")).sort((a, b) => a.startTimeIso.localeCompare(b.startTimeIso));
+    const moves = [
+      { blockId: first.id, startTimeIso: isoAt("09:30") },
+      { blockId: second.id, startTimeIso: isoAt("11:00") },
+    ];
+    expect(await dayStore.moveFocusSessions(DAY, moves)).toEqual({ ok: true });
+    const spans = (await blocksOfTask(taskId)).map((b) => `${b.blockType} ${hhmm(b.startTimeIso)}-${hhmm(b.endTimeIso)}`).sort();
+    expect(spans).toEqual(["break 09:55-10:00", "break 11:25-11:30", "focus 09:30-09:55", "focus 11:00-11:25"]);
+    expect((await focusBlocksFor("Report")).map((b) => b.id).sort()).toEqual([first.id, second.id].sort());
+  });
+
+  it("moveFocusSessions changes nothing when a pomodoro is gone or a time is invalid", async () => {
+    await addAndPlace("Report", 1, "09:00");
+    const [focus] = await focusBlocksFor("Report");
+    const good = { blockId: focus.id, startTimeIso: isoAt("11:00") };
+    expect(await dayStore.moveFocusSessions(DAY, [good, { blockId: "gone", startTimeIso: isoAt("12:00") }])).toEqual({ ok: false });
+    expect(await dayStore.moveFocusSessions(DAY, [{ blockId: focus.id, startTimeIso: "later" }])).toEqual({ ok: false });
+    expect(await focusStartsFor("Report")).toEqual(["09:00"]);
+  });
+
   it("unplaceTask resets the timer when it was on a removed pomodoro", async () => {
     const taskId = await addAndPlace("Deep work", 1);
     const [focus] = await blocksOfTask(taskId);

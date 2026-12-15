@@ -58,7 +58,7 @@ Recurring tasks with a set time are the only tasks that go on the calendar by th
 - The **next open slot** is the earliest gap of at least 30 free minutes from now (or the day start) to the day end. It is highlighted on the calendar with the title of the first task that still needs placing. With every task placed, there is no highlight.
 - From the keyboard, Enter or Space on a task's drag handle places the task at the next open slot; with no open slot it does nothing.
 - An empty slot at or after the day end (the calendar can run past it for a late event) offers only **Add event**.
-- No action other than the user's own drag, click-to-place, **Back to list** or delete changes where a task's pomodoros sit. Adding an event never moves a task; a clash is shown and left for the user to fix.
+- No action other than the user's own drag, click-to-place, **Back to list**, overlap fix or delete changes where a task's pomodoros sit. Adding an event never moves a task; a clash is shown with suggested fixes (move the task to free time, or take it off the calendar), and nothing moves until the user picks one.
 - Timeline display order is chronological by timestamp, not insertion order.
 
 ### Timer execution
