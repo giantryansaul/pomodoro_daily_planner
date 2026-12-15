@@ -14,18 +14,20 @@ The app is built with `vite build` into a static `dist/` bundle and can be serve
 
 ```
 src/
-  main.tsx          # React bootstrap
-  App.tsx           # All UI; calls dayStore for every read/write
-  dayStore.ts       # The only module that touches localStorage; mirrors the old REST surface
-  planner.ts        # Pure scheduling function; returns ordered blocks + unscheduled list
-  storage/local.ts  # Typed JSON wrapper over window.localStorage
-  types.ts          # Shared domain types
-  planner.test.ts   # Vitest unit tests for planner
+  main.tsx              # React bootstrap
+  App.tsx               # Page: task list, calendar, timer; calls dayStore for every read/write
+  dayStore.ts           # The only module that touches localStorage; owns syncTimeline
+  planner/placement.ts  # Pure placement rule: placePomodoros, nextOpenSlot, busyRangesFromTimeline
+  planner/taskPlacement.ts  # Per-task placement status and the first task with room
+  planner/nextSlotBand.ts   # Props for the next-open-slot band
+  storage/local.ts      # Typed JSON wrapper over window.localStorage
+  types.ts              # Shared domain types
 ```
 
 - `App.tsx` never reads or writes `localStorage` directly. It calls `dayStore.*` (async functions returning resolved Promises so call sites can `await` naturally).
-- `dayStore.ts` orchestrates day bundle reads, applies validation, calls `planner.generatePlan` when needed, and writes results back to storage.
-- `planner.ts` has zero I/O. It can be unit-tested without DOM or storage stubs.
+- `dayStore.ts` orchestrates day bundle reads, applies validation, runs `syncTimeline` before saving, and writes results back to storage.
+- `placement.ts` has zero I/O. It can be unit-tested without DOM or storage stubs.
+- Nothing re-plans a day. `placeTask` and the drag/slot flows call `placePomodoros`; `syncTimeline` gives events and recurring items their blocks and never moves a task's pomodoros. See `docs/planner-engine.md`.
 
 ## Time and date contract (canonical)
 
@@ -60,7 +62,7 @@ type DayBundle = {
   tasks: Task[];                   // user-defined work for the day
   fixedEvents: FixedEvent[];       // calendar constraints, added by hand or imported
   dailyRecurring: DailyRecurringItem[]; // materialized from templates on first touch
-  timeline: ScheduleBlock[];       // generator output + completion status
+  timeline: ScheduleBlock[];       // event, recurring and task blocks + completion status
   timerSession: TimerSession;      // execution timer state for the day
   dismissedImportIds?: string[];   // externalIds of imported events deleted from this day; absent = []
   createdAt: string;
@@ -105,7 +107,7 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 - **RecurringTemplate**: reusable global checklist template (lives outside any day bundle).
 - **DailyRecurringItem**: day-specific recurring instance materialized from a template.
 - **FixedEvent**: immutable day constraint (for example a meeting), not a task.
-- **ScheduleBlock**: focus, break, fixed_event, or recurring_event entry produced by the planner; carries a `status` (`planned`/`completed`/`skipped`).
+- **ScheduleBlock**: focus, break, fixed_event, or recurring_event entry on the day timeline; carries a `status` (`planned`/`completed`/`skipped`).
 - **TimerSession**: live execution cursor for the day. While running, elapsed time is `elapsedSeconds` (run before the last start) plus the time since `startedAt`; pausing folds that into `elapsedSeconds`. It follows the clock, so it keeps counting while the tab is closed or in the background.
 
 ## dayStore surface
@@ -119,17 +121,20 @@ Everything the calendar import adds is optional: the `pomDay.calendarImport` key
 | `getRecurring` / `updateRecurring` | Read materialized recurring items; apply per-day completion or timed/template edits. |
 | `createRecurringTemplateForDay` | Append to global templates and re-materialize the day. |
 | `getEvents` / `replaceEvents` | Bulk replace fixed events with HH:MM and overlap dedupe. `replaceEvents` drops import fields, so it is not for imported events. |
-| `generatePlan` | Run `planner.generatePlan` and replace `planned` blocks (preserving completed history). |
-| `resetAndGenerate` | Reset task statuses, recurring completions, and timer state, then regenerate. |
+| `addTask` | Add a task to the bottom of the list, off the calendar. |
+| `placeTask` | Place the task's pomodoros that are not on the calendar yet, from a start time, with the spill rule. Refuses a completed task. |
+| `unplaceTask` | Send a task back to the list: take its planned pomodoros off the calendar. |
+| `appendTaskWithPreferredStart` | `addTask`, then `placeTask` at the chosen calendar slot. |
+| `resetDay` | Clear the timeline, completion and timer; every task goes back to the list; recurring tasks are laid out again. |
 | `clearDay` | Wipe tasks, manual events, recurring, timeline, and timer; reseed recurring from active templates. Imported events are kept. |
 | `getTimeline` | Return the day's `timeline` slice. |
 | `markBlockCompleted` | Mark a timeline block (and any source task) completed. |
 | `updateFocusSession` / `updateTimelineEvent` | Inline-edit a focus block + adjacent break, or a fixed event. |
 | `getTimerSession` / `upsertTimerSession` | Read or upsert the per-day execution timer. |
 | `getCalendarImportRecord` / `saveCalendarImportPrefs` | Read the import record (defaults when absent) or save the dialog's picks, `includeFree` and owner email. |
-| `importCalendarEvents` | Merge today's imported pieces and re-plan today; park the next 6 days in `pending`; set `lastImportedAt`. |
+| `importCalendarEvents` | Merge today's imported pieces into today; park the next 6 days in `pending`; set `lastImportedAt`. |
 | `applyPendingImport` | Merge a day's pending pieces into its bundle once, on open. |
-| `removeImportedEvents` | Remove today's imported events and dismissals, empty `pending`, clear `lastImportedAt`, re-plan. |
+| `removeImportedEvents` | Remove today's imported events and dismissals, empty `pending`, clear `lastImportedAt`. |
 
 Validation rules carried over from the previous backend:
 
@@ -138,36 +143,21 @@ Validation rules carried over from the previous backend:
 - Fixed events deduped by `title|startTimeIso|endTimeIso`.
 - Recurring template input requires non-empty title plus a valid start/end pair.
 
-## Daily editing and timeline state model
+## Day state model
 
-The frontend presents a day in one of two UI modes:
+The page has no editing and timeline modes. Tasks, events, recurring items and the calendar are all on screen, and each change is saved as it is made.
 
-- **Editing mode**: task edits, recurring eliminations, manual events, and the paused-by-default planning timer.
-- **Timeline mode**: generated chronological timeline plus execution timer controls.
-
-The mode is derived from persisted state on load:
-
-- If `dayBundle.timeline` is empty, open editing mode.
-- If timeline blocks exist, open timeline mode.
-- `Edit Timeline for Day` switches the UI back to editing mode without changing storage until Save Day.
-
-Save Day performs one idempotent regeneration flow:
-
-1. Replace day tasks from the submitted task list.
-2. Update day-specific recurring item completion/elimination states.
-3. Replace fixed events from the submitted event list.
-4. Generate a new plan from the latest persisted inputs.
-5. Replace prior `planned` timeline blocks for the day; preserve completed history.
-6. Return the timeline sorted by normalized timestamp.
-
-This flow does not append duplicate fixed events or leave stale planned blocks after refresh/re-save.
+- A task starts on the list. `placeTask` puts its pomodoros on the calendar; `unplaceTask` takes the planned ones back off.
+- A task's placement is read from the timeline: its focus blocks of any status, against its estimate (`taskPlacementStatus`).
+- The next open slot is derived on screen from the timeline, the day bounds and a 30-second clock tick. It is not stored. Clicking it calls `placeTask` for the first task that still has pomodoros off the calendar.
+- `syncTimeline` runs before every save and when a day loads, so saved days need no migration step. It never moves a task's pomodoros.
 
 ## Modeling decisions to avoid foot-guns
 
 - Recurring templates are global; only daily recurring item instances are day-bound.
 - Fixed events are distinct constraints, not synthetic task rows.
-- Generated planned blocks live in the same `timeline` array as completed history; `replacePlanned` only touches blocks whose `status === "planned"`.
-- Timeline rendering composes fixed events, recurring events, and generated focus/break blocks; sort key is `startTimeIso`.
+- Task pomodoros, completed history and event blocks live in the same `timeline` array; only the user's own actions change where a task's pomodoros sit.
+- Timeline rendering composes fixed events, recurring events, and focus/break blocks; sort key is `startTimeIso`.
 
 ## Integration-ready design points
 

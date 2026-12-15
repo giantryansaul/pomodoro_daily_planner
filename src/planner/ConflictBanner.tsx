@@ -1,11 +1,9 @@
-import { RotateCcw } from "lucide-react";
 import type { TimelineConflict } from "./calendar";
 import { calendarItemDomId } from "./DayCalendar";
 import { formatTime } from "./time";
 
 type ConflictBannerProps = {
   conflicts: TimelineConflict[];
-  onRegenerate: () => void;
 };
 
 function scrollToCalendarItem(itemId: string): void {
@@ -21,8 +19,8 @@ function describeConflict({ item, other }: TimelineConflict): string {
     : `${item.block.label} has no duration (${at})`;
 }
 
-/** Names each timeline conflict and scrolls to it on click; offers a regenerate to clear them. */
-export function ConflictBanner({ conflicts, onRegenerate }: ConflictBannerProps) {
+/** Names each timeline conflict and scrolls to it on click. Clashes are shown, never fixed automatically. */
+export function ConflictBanner({ conflicts }: ConflictBannerProps) {
   if (conflicts.length === 0) return null;
   return (
     <div className="conflict-banner" role="alert">
@@ -40,10 +38,6 @@ export function ConflictBanner({ conflicts, onRegenerate }: ConflictBannerProps)
           ))}
         </ul>
       </div>
-      <button type="button" onClick={onRegenerate}>
-        <RotateCcw size={18} aria-hidden="true" />
-        <span>Regenerate Timeline</span>
-      </button>
     </div>
   );
 }

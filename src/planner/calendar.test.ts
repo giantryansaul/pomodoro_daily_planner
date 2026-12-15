@@ -1,6 +1,15 @@
+process.env.TZ = "America/Los_Angeles";
+
 import { describe, expect, it } from "vitest";
 import type { ScheduleBlock } from "../types";
-import { buildCalendarItems, conflictingItemIds, countTimelineConflicts, findTimelineConflicts } from "./calendar";
+import {
+  buildCalendarItems,
+  conflictingItemIds,
+  countTimelineConflicts,
+  findTimelineConflicts,
+  pointerToStartMs,
+  slotOffersAddTask,
+} from "./calendar";
 
 const DAY = "2026-11-28";
 
@@ -90,5 +99,73 @@ describe("findTimelineConflicts / countTimelineConflicts", () => {
     const conflicts = findTimelineConflicts(items);
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]).toMatchObject({ item: { id: "broken" }, other: null });
+  });
+});
+
+describe("pointerToStartMs", () => {
+  const bounds = { startHour: 7, endHour: 19, totalMinutes: 720 };
+  const gridRect = { top: 100, height: 1200 };
+
+  it("pointerToStartMs maps the grid height to local time, rounded to 5 minutes", () => {
+    // 605px of 1200px over 07:00-19:00 is 13:03, which rounds to 13:05.
+    expect(pointerToStartMs(100 + 605, gridRect, bounds, DAY)).toBe(new Date(`${DAY}T13:05:00`).getTime());
+  });
+
+  it("pointerToStartMs returns null above and below the grid", () => {
+    expect(pointerToStartMs(99, gridRect, bounds, DAY)).toBeNull();
+    expect(pointerToStartMs(100 + 1201, gridRect, bounds, DAY)).toBeNull();
+  });
+});
+
+describe("slotOffersAddTask", () => {
+  it("offers Add task on slots that start before the day end", () => {
+    expect(slotOffersAddTask(18 * 60 + 30, "19:00")).toBe(true);
+  });
+
+  it("does not offer Add task on slots at or after the day end, where nothing could be placed", () => {
+    expect(slotOffersAddTask(19 * 60, "19:00")).toBe(false);
+    expect(slotOffersAddTask(19 * 60 + 30, "19:00")).toBe(false);
+  });
+});
+
+describe("buildCalendarItems focus and break pairing", () => {
+  const withSource = (b: ScheduleBlock, sourceTaskId: string): ScheduleBlock => ({ ...b, sourceTaskId });
+
+  it("pairs each focus block with its own task's break when two pomodoros start together", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      withSource(block("b", "focus", "09:00", "09:25"), "task-b"),
+      withSource(block("a-break", "break", "09:25", "09:30"), "task-a"),
+      withSource(block("b-break", "break", "09:25", "09:30"), "task-b"),
+    ];
+    const items = buildCalendarItems(blocks);
+    expect(items.map((item) => [item.id, item.breakBlock?.id])).toEqual([
+      ["a", "a-break"],
+      ["b", "b-break"],
+    ]);
+  });
+
+  it("finds the break when an event starting at the focus end sorts ahead of it, so the clash shows", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      block("meet", "fixed_event", "09:25", "10:00"),
+      withSource(block("a-break", "break", "09:25", "09:30"), "task-a"),
+    ];
+    const items = buildCalendarItems(blocks);
+    expect(items.find((item) => item.id === "a")?.breakBlock?.id).toBe("a-break");
+    expect(countTimelineConflicts(items)).toBe(1);
+  });
+
+  it("still adopts an adjacent break with no source", () => {
+    const items = buildCalendarItems(session("a", "09:00", "09:25", "09:30"));
+    expect(items[0].breakBlock?.id).toBe("a-break");
+  });
+
+  it("does not take another task's break", () => {
+    const blocks = [
+      withSource(block("a", "focus", "09:00", "09:25"), "task-a"),
+      withSource(block("b-break", "break", "09:25", "09:30"), "task-b"),
+    ];
+    expect(buildCalendarItems(blocks)[0].breakBlock).toBeUndefined();
   });
 });

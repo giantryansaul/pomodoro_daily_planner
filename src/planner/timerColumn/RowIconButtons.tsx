@@ -6,6 +6,7 @@ export type RowIconAction = {
   title?: string;
   className?: string;
   ariaPressed?: boolean;
+  disabled?: boolean;
   onPress: () => void | Promise<void>;
   icon: ReactNode;
 };
@@ -24,6 +25,7 @@ export function RowIconButtons({ actions }: RowIconButtonsProps) {
           ariaLabel={action.ariaLabel}
           title={action.title}
           ariaPressed={action.ariaPressed}
+          disabled={action.disabled}
           onPress={action.onPress}
         >
           {action.icon}

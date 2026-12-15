@@ -1,5 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addEvent, addTask, advance, calendarBlocks, eventRow, openApp, reloadApp, taskRow, timerCard } from "./support/app";
+import {
+  addEvent,
+  addTask,
+  addTaskToList,
+  advance,
+  calendarBlocks,
+  dragTaskOver,
+  eventRow,
+  openApp,
+  reloadApp,
+  taskRow,
+  timerCard,
+} from "./support/app";
 
 test.describe("timer", () => {
   test("start runs the first unfinished block and names it", async ({ page }) => {
@@ -224,7 +236,7 @@ test.describe("editing the day while the timer runs", () => {
     await openApp(page);
     await addTask(page, { title: "Write report", at: "15:00" });
     await runExerciseForFiveMinutes(page);
-    await calendarBlocks(page, "Write report").getByRole("button", { name: "Remove from calendar" }).click();
+    await calendarBlocks(page, "Write report").getByRole("button", { name: "Delete task" }).click();
     await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
     await expectTimerUntouched(page);
   });
@@ -252,7 +264,26 @@ test.describe("editing the day while the timer runs", () => {
     await addTask(page, { title: "Write report", at: "15:00" });
     await runExerciseForFiveMinutes(page);
     await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
-    await expect(calendarBlocks(page, "Write report")).toHaveCount(2);
+    await expect(taskRow(page, "Write report")).toContainText("1 of 2 on calendar");
+    await expectTimerUntouched(page);
+  });
+
+  test("dragging a task onto the calendar", async ({ page }) => {
+    await openApp(page);
+    await addTaskToList(page, { title: "Write report" });
+    await runExerciseForFiveMinutes(page);
+    await dragTaskOver(page, "Write report", "10:05");
+    await page.mouse.up();
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(1);
+    await expectTimerUntouched(page);
+  });
+
+  test("moving another task back to the list", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await runExerciseForFiveMinutes(page);
+    await calendarBlocks(page, "Write report").getByRole("button", { name: "Back to list" }).click();
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
     await expectTimerUntouched(page);
   });
 
@@ -262,7 +293,8 @@ test.describe("editing the day while the timer runs", () => {
     await calendarBlocks(page, "Write report").getByRole("button", { name: "Play Write report" }).click();
     await advance(page, 300);
     await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
-    await expect(timerCard(page)).toContainText("Write report 1 of 2");
+    await expect(taskRow(page, "Write report")).toContainText("1 of 2 on calendar");
+    await expect(timerCard(page)).toContainText("Write report 1 of 1");
     await expect(timerCard(page)).toContainText("20:00");
   });
 });

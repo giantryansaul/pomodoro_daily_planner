@@ -1,17 +1,20 @@
-import { Apple, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, X } from "lucide-react";
+import { Apple, CalendarArrowDown, CalendarDays, Check, Coffee, Pencil, Play, Repeat, RotateCcw, Trash2, Undo2, X } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { Dispatch, SetStateAction } from "react";
-import { useRef } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { ScheduleBlock as Block } from "../types";
 import type { TimerSession } from "../types";
 import {
   calendarItemStyleResolved,
+  calendarSpanStyle,
+  previewTimeRange,
 } from "./calendarItemLayout";
 import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
 import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
-import { blockClass, isNonPomodoroTimelineBlock } from "./blocks";
-import { clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
+import { blockClass, calendarDeleteActionLabel, isNonPomodoroTimelineBlock, showsBackToList } from "./blocks";
+import { slotOffersAddTask } from "./calendar";
+import { FOCUS_MINUTES } from "./placement";
+import { addMinutesIso, clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
 import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
 import { useCalendarMoveDrag } from "./dayCalendar/useCalendarMoveDrag";
 import { useEmptySlotPopover } from "./dayCalendar/useEmptySlotPopover";
@@ -30,6 +33,8 @@ export type DayCalendarView = {
   conflictItemIds?: ReadonlySet<string>;
   /** Fixed-event ids that came from a calendar file; their times are locked. */
   importedEventIds: ReadonlySet<string>;
+  /** The day end ("HH:MM"); empty slots at or after it offer only "Add event". */
+  dayEndTime: string;
 };
 
 export type DayCalendarEdit = {
@@ -47,21 +52,44 @@ export type DayCalendarActions = {
   onRevertBlock: (blockId: string) => Promise<void>;
   onCalendarRepeatClick: (block: Block) => Promise<void>;
   onRemoveCalendarBlock: (block: Block) => Promise<void>;
+  onMoveTaskBackToList: (taskId: string) => void;
   onCommitCalendarMove: (item: CalendarItem, deltaMinutes: number) => Promise<void>;
   onCommitEventResize: (block: Block, finalEndIso: string) => Promise<void>;
   onOpenSlotAddEvent: (draft: { title: string; startHhmm: string; endHhmm: string }) => void;
   onOpenSlotAddTask: (draft: { startHhmm: string; title: string; estimatedPomodoros: number }) => void;
 };
 
+/** A see-through preview of a pomodoro that a drag would place; `endIso` is the end of its break. */
+export type GhostPomodoro = { startIso: string; endIso: string; label: string };
+
 export type DayCalendarProps = {
+  /** The grid element; owned by App so a drag from the task list can measure it too. */
+  calendarGridRef: RefObject<HTMLDivElement | null>;
   timer: TimerSession | null;
   view: DayCalendarView;
   edit: DayCalendarEdit;
   actions: DayCalendarActions;
+  /** True for the whole of a drag from the task list, even while the pointer is off the grid. */
+  listDragActive: boolean;
+  ghostPomodoros: GhostPomodoro[];
+  /** Shown while some of the dragged task's pomodoros would not fit before the day ends. */
+  ghostNote: string | null;
+  /** Soft band over the next open slot; clicking it places the next unplaced task there. */
+  nextOpenSlot: { startIso: string; endIso: string; taskTitle: string; onPlace: () => void } | null;
 };
 
-export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
-  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds } = view;
+export function DayCalendar({
+  calendarGridRef,
+  timer,
+  view,
+  edit,
+  actions,
+  listDragActive,
+  ghostPomodoros,
+  ghostNote,
+  nextOpenSlot,
+}: DayCalendarProps) {
+  const { calendarBounds, calendarHours, calendarItems, calendarNowLineStyle = null, conflictItemIds, importedEventIds, dayEndTime } = view;
   const {
     editingTimelineBlockId,
     timelineEditDraft,
@@ -76,13 +104,13 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
     onRevertBlock,
     onCalendarRepeatClick,
     onRemoveCalendarBlock,
+    onMoveTaskBackToList,
     onCommitCalendarMove,
     onCommitEventResize,
     onOpenSlotAddEvent,
     onOpenSlotAddTask,
   } = actions;
 
-  const calendarGridRef = useRef<HTMLDivElement | null>(null);
   const interactionsDisabled = Boolean(editingTimelineBlockId);
 
   const { calendarMoveDrag, beginCalendarBlockMove } = useCalendarMoveDrag({
@@ -109,7 +137,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
     calendarGridRef,
     calendarBounds,
     calendarItems,
-    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null,
+    disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null || listDragActive,
   });
 
   return (
@@ -171,21 +199,42 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             >
               Add event
             </button>
-            <button
-              type="button"
-              className="calendar-slot-action-btn"
-              onClick={() => {
-                dismissEmptySlotPopover();
-                onOpenSlotAddTask({
-                  title: "",
-                  startHhmm: emptySlotPopover.startHhmm,
-                  estimatedPomodoros: 1,
-                });
-              }}
-            >
-              Add task
-            </button>
+            {slotOffersAddTask(emptySlotPopover.sliceStartMin, dayEndTime) && (
+              <button
+                type="button"
+                className="calendar-slot-action-btn"
+                onClick={() => {
+                  dismissEmptySlotPopover();
+                  onOpenSlotAddTask({
+                    title: "",
+                    startHhmm: emptySlotPopover.startHhmm,
+                    estimatedPomodoros: 1,
+                  });
+                }}
+              >
+                Add task
+              </button>
+            )}
           </div>
+        )}
+        {nextOpenSlot && (
+          <button
+            type="button"
+            className={`calendar-next-slot${listDragActive ? " is-list-dragging" : ""}`}
+            style={calendarSpanStyle(nextOpenSlot.startIso, nextOpenSlot.endIso, calendarBounds)}
+            title={`Next open slot · ${nextOpenSlot.taskTitle}`}
+            onPointerMove={(event) => {
+              // The band is not an empty slot: keep the grid's hover handler from opening the add popover over it.
+              event.stopPropagation();
+              dismissEmptySlotPopover();
+            }}
+            onClick={() => {
+              dismissEmptySlotPopover();
+              nextOpenSlot.onPlace();
+            }}
+          >
+            {`Next open slot · ${nextOpenSlot.taskTitle}`}
+          </button>
         )}
         {calendarItems.map((item) => {
           const block = item.block;
@@ -194,6 +243,7 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             block.blockType === "fixed_event"
             && Boolean(block.sourceEventId)
             && importedEventIds.has(block.sourceEventId as string);
+          const previewRange = previewTimeRange(item, calendarMoveDrag, calendarResize);
           const canMove = !isImported && editingTimelineBlockId !== block.id;
           const showResize =
             (block.blockType === "fixed_event" || block.blockType === "recurring_event")
@@ -233,14 +283,17 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                       {(block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
                         <CalendarDays className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
                       )}
-                      <span>{formatTime(block.startTimeIso)} - {formatTime(block.endTimeIso)}</span>
+                      {isImported && (
+                        <CalendarArrowDown className="calendar-time-apple" size={14} strokeWidth={2} aria-label="Imported" />
+                      )}
+                      <span>{formatTime(previewRange.startIso)} - {formatTime(previewRange.endIso)}</span>
                     </strong>
                     {editingTimelineBlockId !== block.id && <span>{block.label}</span>}
                   </div>
                   <div className="calendar-actions">
                     {item.breakBlock && (
                       <div className="calendar-break-segment calendar-break-segment-inline">
-                        <span>{formatTime(item.breakBlock.startTimeIso)}</span>
+                        <span>{formatTime(previewRange.endIso)}</span>
                         <IconActionButton
                           ariaLabel="Play break"
                           title="Play break"
@@ -300,10 +353,21 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
                               <Repeat size={16} aria-hidden="true" />
                             </IconActionButton>
                             )}
+                            {showsBackToList(block) && (
+                              <IconActionButton
+                                className="calendar-icon-btn"
+                                ariaLabel="Back to list"
+                                title="Back to list"
+                                stopPointerPropagation
+                                onPress={() => onMoveTaskBackToList(block.sourceTaskId as string)}
+                              >
+                                <Undo2 size={16} aria-hidden="true" />
+                              </IconActionButton>
+                            )}
                             <IconActionButton
                               className="calendar-icon-btn"
-                              ariaLabel="Remove from calendar"
-                              title="Remove from calendar"
+                              ariaLabel={calendarDeleteActionLabel(block)}
+                              title={calendarDeleteActionLabel(block)}
                               stopPointerPropagation
                               onPress={() => onRemoveCalendarBlock(block)}
                             >
@@ -371,6 +435,27 @@ export function DayCalendar({ timer, view, edit, actions }: DayCalendarProps) {
             </div>
           );
         })}
+        {ghostPomodoros.map((ghost) => (
+          <div
+            key={ghost.startIso}
+            className="calendar-block calendar-block-focus calendar-block-session calendar-block-ghost"
+            style={calendarSpanStyle(ghost.startIso, ghost.endIso, calendarBounds)}
+            aria-hidden="true"
+          >
+            <div className="calendar-title-row">
+              <strong className="calendar-block-time-range">
+                <Apple className="calendar-time-apple" size={14} strokeWidth={2} aria-hidden="true" />
+                <span>{formatTime(ghost.startIso)} - {formatTime(addMinutesIso(ghost.startIso, FOCUS_MINUTES))}</span>
+              </strong>
+              <span>{ghost.label}</span>
+            </div>
+          </div>
+        ))}
+        {ghostNote && (
+          <p className="calendar-ghost-note" role="status">
+            {ghostNote}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -81,7 +81,9 @@ If any item is unresolved, treat execution work as blocked and continue specific
 - Manual refresh test validates persisted day inputs and generated timeline recovery.
 - Validation rejections in `dayStore` are exercised in unit tests when added.
 
-## Milestone 4: Planner engine
+## Milestone 4: Planner engine (superseded by Milestone 8)
+
+> The planner no longer generates or regenerates the day. Tasks are placed by hand; see Milestone 8 and `docs/planner-engine.md`.
 
 ### Scope
 
@@ -185,6 +187,26 @@ This milestone is split into UI-focused sub-chunks:
 ### Superseded gates
 
 - Earlier milestones referenced "API contract tests", "DB migration bootstrap", and "restart persistence test confirms durability against the SQLite file". Those gates are obsolete with the backend removed; the equivalent guarantee is now provided by manual refresh tests against `localStorage`.
+
+## Milestone 8: Manual task placement (done)
+
+### Scope
+
+- Tasks are listed with a pomodoro estimate and start off the calendar. The user places them: drag from the list with a live preview, add on an empty slot, or click the next open slot.
+- One placement rule (`src/planner/placement.ts`): pomodoros that would overlap something on the calendar land after it, on 5-minute marks, and not past the day end.
+- The list shows `Not on calendar` or `n of m on calendar`; **Back to list** takes a task's pomodoros off the calendar.
+- Nothing re-plans the day. `syncTimeline` only gives events and recurring items their blocks.
+
+### Exit criteria
+
+- No action other than the user's drag, click-to-place, **Back to list** or delete changes where a task's pomodoros sit.
+- Reloading a day moves nothing; saved days need no migration.
+
+### Testing required for milestone sign-off
+
+- Unit tests for the placement rule, `nextOpenSlot`, task placement status and the next-slot band.
+- `dayStore` tests for `addTask`, `placeTask`, `unplaceTask` and `syncTimeline`.
+- Manual smoke from `docs/test-plan.md`, layer 4.
 
 ## Check-in cadence
 

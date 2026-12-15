@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { emptySlotBandLayout, halfHourSliceStartMin, isSliceFreeOfItems, minutesOfDayFromGridY } from "../calendar";
 import type { CalendarBoundsRect, CalendarItem } from "../types";
 import { formatMinutesToHhmm } from "../time";
@@ -34,6 +34,18 @@ export function useEmptySlotPopover({
     () => (emptySlotPopover == null ? null : emptySlotBandLayout(emptySlotPopover.sliceStartMin, calendarBounds)),
     [calendarBounds, emptySlotPopover],
   );
+
+  // Turning `disabled` on (an edit, a block drag, a drag from the list) drops any open or pending popover.
+  if (disabled && emptySlotPopover != null) setEmptySlotPopover(null);
+
+  useEffect(() => {
+    if (!disabled) return;
+    if (emptySlotHoverTimerRef.current) {
+      window.clearTimeout(emptySlotHoverTimerRef.current);
+      emptySlotHoverTimerRef.current = null;
+    }
+    pendingEmptySlotRef.current = null;
+  }, [disabled]);
 
   function clearHoverTimer(): void {
     if (emptySlotHoverTimerRef.current) {

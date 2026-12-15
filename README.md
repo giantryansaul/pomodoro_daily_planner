@@ -14,7 +14,7 @@
 
 <sub>This screenshot is generated from the app by CI every time `main` changes. See [Testing and CI](#testing-and-ci).</sub>
 
-Pick a few tasks, mark recurring items, drop in fixed events or import your calendar, generate a Pomodoro timeline, and run the day with a live timer. Everything is stored in your browser's `localStorage`.
+Pick a few tasks, mark recurring items, drop in fixed events or import your calendar, place each task's pomodoros on the calendar by hand, and run the day with a live timer. Everything is stored in your browser's `localStorage`.
 
 ## Stack
 
@@ -81,7 +81,7 @@ All state is in `window.localStorage` under these keys:
 - `pomDay.schemaVersion`
 - `pomDay.dayBoundaryDefaults`
 - `pomDay.recurringTemplates`
-- `pomDay.day.<YYYY-MM-DD>` (one bundle per day: tasks, fixed events, recurring instances, generated timeline, timer session)
+- `pomDay.day.<YYYY-MM-DD>` (one bundle per day: tasks, fixed events, recurring instances, timeline, timer session)
 
 Clearing browser storage resets the app to first-run defaults.
 
@@ -90,6 +90,6 @@ Clearing browser storage resets the app to first-run defaults.
 - [PROJECT_OVERVIEW.md](PROJECT_OVERVIEW.md) — product scope and rules
 - [docs/product-requirements.md](docs/product-requirements.md) — v1 behavior and acceptance
 - [docs/architecture.md](docs/architecture.md) — storage layout and module boundaries
-- [docs/planner-engine.md](docs/planner-engine.md) — scheduling algorithm
+- [docs/planner-engine.md](docs/planner-engine.md) — placement rule
 - [docs/milestones.md](docs/milestones.md) — delivery history
 - [docs/test-plan.md](docs/test-plan.md) — testing strategy
