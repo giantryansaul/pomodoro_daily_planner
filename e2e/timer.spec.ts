@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { addTask, advance, calendarBlocks, openApp, reloadApp, timerCard } from "./support/app";
+import { expect, test, type Page } from "@playwright/test";
+import { addEvent, addTask, advance, calendarBlocks, eventRow, openApp, reloadApp, taskRow, timerCard } from "./support/app";
 
 test.describe("timer", () => {
   test("start runs the first unfinished block and names it", async ({ page }) => {
@@ -150,12 +150,119 @@ test.describe("timer", () => {
     await expect(timerCard(page)).toContainText("State: paused");
   });
 
-  test.fixme("a running session keeps its elapsed time across a reload", async ({ page }) => {
-    // Today elapsed time is only saved on start, pause, reset and skip, so a reload while running restarts the countdown.
+  test("a running session keeps its elapsed time across a reload", async ({ page }) => {
     await openApp(page);
     await timerCard(page).getByRole("button", { name: "Start timer" }).click();
     await advance(page, 60);
     await reloadApp(page);
     await expect(timerCard(page)).toContainText("24:00");
+    await advance(page, 60);
+    await expect(timerCard(page)).toContainText("23:00");
+  });
+
+  test("a running session saved without a start time carries on counting", async ({ page }) => {
+    // Sessions saved by earlier versions of the app are "running" with no startedAt.
+    await openApp(page);
+    await timerCard(page).getByRole("button", { name: "Start timer" }).click();
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => name.startsWith("pomDay.day."))!;
+      const day = JSON.parse(localStorage.getItem(key)!);
+      day.timerSession = { ...day.timerSession, startedAt: null, elapsedSeconds: 60 };
+      localStorage.setItem(key, JSON.stringify(day));
+    });
+    await reloadApp(page);
+    await expect(timerCard(page)).toContainText("24:00");
+    await advance(page, 60);
+    await expect(timerCard(page)).toContainText("23:00");
+    await reloadApp(page);
+    await expect(timerCard(page)).toContainText("23:00");
+  });
+
+  test("the time stays right when the browser slows the page's timers down", async ({ page }) => {
+    // Hidden tabs can get as little as one tick a minute; fastForward fires each due timer only once.
+    await openApp(page);
+    const timer = timerCard(page);
+    await timer.getByRole("button", { name: "Start timer" }).click();
+    for (let minute = 0; minute < 5; minute += 1) await page.clock.fastForward(60_000);
+    await expect(timer).toContainText("20:00");
+  });
+});
+
+test.describe("editing the day while the timer runs", () => {
+  /** Five minutes into "Exercise", so a reset would show 25:00 instead of 20:00. */
+  async function runExerciseForFiveMinutes(page: Page): Promise<void> {
+    await calendarBlocks(page, "Exercise").getByRole("button", { name: "Play Exercise" }).click();
+    await advance(page, 300);
+    await expect(timerCard(page)).toContainText("20:00");
+  }
+
+  async function expectTimerUntouched(page: Page): Promise<void> {
+    const timer = timerCard(page);
+    await expect(timer).toContainText("Exercise 1 of 1");
+    await expect(timer).toContainText("State: running");
+    // The hover that opens the add popover moves the clock on by a fraction of a second.
+    await expect(timer).toContainText("20:00");
+    await advance(page, 60);
+    await expect(timer).toContainText("19:00");
+  }
+
+  test("adding a task", async ({ page }) => {
+    await openApp(page);
+    await runExerciseForFiveMinutes(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await expectTimerUntouched(page);
+  });
+
+  test("adding an event", async ({ page }) => {
+    await openApp(page);
+    await runExerciseForFiveMinutes(page);
+    await addEvent(page, { title: "Design review", start: "15:00", end: "16:00" });
+    await expectTimerUntouched(page);
+  });
+
+  test("removing another task", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await runExerciseForFiveMinutes(page);
+    await calendarBlocks(page, "Write report").getByRole("button", { name: "Remove from calendar" }).click();
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
+    await expectTimerUntouched(page);
+  });
+
+  test("removing an event", async ({ page }) => {
+    await openApp(page);
+    await addEvent(page, { title: "Design review", start: "15:00", end: "16:00" });
+    await runExerciseForFiveMinutes(page);
+    await eventRow(page, "Design review").getByRole("button", { name: "Remove event from calendar" }).click();
+    await expect(eventRow(page, "Design review")).toHaveCount(0);
+    await expectTimerUntouched(page);
+  });
+
+  test("completing another task", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await runExerciseForFiveMinutes(page);
+    await taskRow(page, "Write report").getByRole("button", { name: "Complete" }).click();
+    await expect(taskRow(page, "Write report").getByRole("button", { name: "Undo" })).toBeVisible();
+    await expectTimerUntouched(page);
+  });
+
+  test("adding a pomodoro to another task", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await runExerciseForFiveMinutes(page);
+    await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
+    await expect(calendarBlocks(page, "Write report")).toHaveCount(2);
+    await expectTimerUntouched(page);
+  });
+
+  test("adding a pomodoro to the running task", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await calendarBlocks(page, "Write report").getByRole("button", { name: "Play Write report" }).click();
+    await advance(page, 300);
+    await taskRow(page, "Write report").getByRole("button", { name: "Add pomodoro" }).click();
+    await expect(timerCard(page)).toContainText("Write report 1 of 2");
+    await expect(timerCard(page)).toContainText("20:00");
   });
 });
