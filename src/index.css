@@ -225,11 +225,31 @@ body {
   text-transform: uppercase;
 }
 
+.app-header-end {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
 .app-weekday {
   margin: 0;
   color: var(--muted);
   font-size: 1.05rem;
   font-weight: 700;
+}
+
+.github-link {
+  display: inline-flex;
+  padding: 0.35rem;
+  color: var(--muted);
+  border-radius: 8px;
+}
+
+.github-link:hover {
+  color: var(--ink);
+  background: var(--hover);
 }
 
 .editing-layout,
@@ -478,7 +498,7 @@ select {
   color: var(--ink);
 }
 
-:where(button, select, input, [tabindex]):focus-visible {
+:where(a, button, select, input, [tabindex]):focus-visible {
   outline: 2px solid var(--type-focus);
   outline-offset: 2px;
 }
