@@ -52,13 +52,20 @@ test.describe("tasks", () => {
     await expect(calendarBlocks(page, "Write report")).toHaveCount(0);
   });
 
-  test.fixme("renaming a session from the calendar also renames the task in Today's Tasks", async ({ page }) => {
-    // Today the list keeps the old title until the page is reloaded (saveTimelineEdit does not refresh the lists).
+  test("renaming a session from the calendar also renames the task in Today's Tasks", async ({ page }) => {
     await addTask(page, { title: "Write report", at: "15:00" });
     await calendarBlocks(page, "Write report").getByRole("button", { name: "Edit Write report" }).click();
     await page.getByLabel("Timeline label", { exact: true }).fill("Write final report");
     await page.getByRole("button", { name: "Save timeline label" }).click();
     await expect(taskRow(page, "Write final report")).toBeVisible();
+  });
+
+  test("renaming a recurring session from the calendar also renames it in Today's Tasks", async ({ page }) => {
+    await calendarBlocks(page, "Exercise").getByRole("button", { name: "Edit Exercise" }).click();
+    await page.getByLabel("Timeline label", { exact: true }).fill("Morning run");
+    await page.getByRole("button", { name: "Save timeline label" }).click();
+    await expect(taskRow(page, "Morning run")).toBeVisible();
+    await expect(taskRow(page, "Exercise")).toHaveCount(0);
   });
 
   test("cancelling a calendar edit keeps the old label", async ({ page }) => {

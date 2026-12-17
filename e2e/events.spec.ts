@@ -55,14 +55,21 @@ test.describe("events", () => {
     expect([range.start, range.end]).toEqual(["04:00 PM", "05:00 PM"]);
   });
 
-  test.fixme("editing an event's times on the calendar also updates the Calendar events list", async ({ page }) => {
-    // Today the list keeps the old times until the page is reloaded (saveTimelineEdit does not refresh the lists).
+  test("editing an event's times on the calendar also updates the Calendar events list", async ({ page }) => {
     await addEvent(page, { title: "Design review", start: "15:00", end: "16:00" });
     await calendarBlocks(page, "Design review").getByRole("button", { name: "Edit Design review" }).click();
     await page.getByLabel("Timeline start time").fill("16:00");
     await page.getByLabel("Timeline end time").fill("17:00");
     await page.getByRole("button", { name: "Save timeline label" }).click();
     await expect(eventRow(page, "Design review")).toContainText("4:00 PM–5:00 PM");
+  });
+
+  test("editing a recurring event's times on the calendar also updates the Calendar events list", async ({ page }) => {
+    await calendarBlocks(page, "Lunch").getByRole("button", { name: "Edit Lunch" }).click();
+    await page.getByLabel("Timeline start time").fill("13:00");
+    await page.getByLabel("Timeline end time").fill("14:00");
+    await page.getByRole("button", { name: "Save timeline label" }).click();
+    await expect(eventRow(page, "Lunch")).toContainText("1:00 PM–2:00 PM");
   });
 
   test("removing an event from the list removes it from the calendar", async ({ page }) => {

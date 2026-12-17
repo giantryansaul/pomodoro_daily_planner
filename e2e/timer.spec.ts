@@ -250,6 +250,17 @@ test.describe("editing the day while the timer runs", () => {
     await expectTimerUntouched(page);
   });
 
+  test("renaming another task on the calendar", async ({ page }) => {
+    await openApp(page);
+    await addTask(page, { title: "Write report", at: "15:00" });
+    await runExerciseForFiveMinutes(page);
+    await calendarBlocks(page, "Write report").getByRole("button", { name: "Edit Write report" }).click();
+    await page.getByLabel("Timeline label", { exact: true }).fill("Write final report");
+    await page.getByRole("button", { name: "Save timeline label" }).click();
+    await expect(taskRow(page, "Write final report")).toBeVisible();
+    await expectTimerUntouched(page);
+  });
+
   test("completing another task", async ({ page }) => {
     await openApp(page);
     await addTask(page, { title: "Write report", at: "15:00" });
