@@ -20,6 +20,8 @@ src/
   planner/placement.ts  # Pure placement rule: placePomodoros, nextOpenSlot, busyRangesFromTimeline
   planner/taskPlacement.ts  # Per-task placement status and the first task with room
   planner/nextSlotBand.ts   # Props for the next-open-slot band
+  notifications.ts      # The only module that touches the browser's Notification API
+  hooks/useTimeUpNotification.ts  # Notifies once when the running session's time runs out
   storage/local.ts      # Typed JSON wrapper over window.localStorage
   types.ts              # Shared domain types
 ```

@@ -14,7 +14,7 @@
 
 <sub>This screenshot is generated from the app by CI every time `main` changes. See [Testing and CI](#testing-and-ci).</sub>
 
-Pick a few tasks, mark recurring items, drop in fixed events or import your calendar, place each task's pomodoros on the calendar by hand, and run the day with a live timer. Everything is stored in your browser's `localStorage`.
+Pick a few tasks, mark recurring items, drop in fixed events or import your calendar, place each task's pomodoros on the calendar by hand, and run the day with a live timer that notifies you when a pomodoro or break runs out. Everything is stored in your browser's `localStorage`.
 
 ## Stack
 
