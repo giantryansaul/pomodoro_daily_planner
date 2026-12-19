@@ -3,7 +3,6 @@ import { dayStore } from "../dayStore";
 import {
   blockEndMs,
   blockStartMs,
-  blocksAreAdjacent,
   isNonPomodoroTimelineBlock,
   sortByStartTime,
 } from "../planner/blocks";
@@ -129,44 +128,24 @@ export function useTimelineActions({
         focusEndTimeIso,
         breakEndTimeIso,
       });
-      setTimeline((current) =>
-        sortByStartTime(
-          current.map((entry) => {
-            if (entry.id === block.id) {
-              return { ...entry, label: nextLabel, startTimeIso, endTimeIso: focusEndTimeIso };
-            }
-            if (entry.blockType === "break" && blocksAreAdjacent(block, entry)
-              && entry.sourceTaskId === block.sourceTaskId
-              && entry.sourceDailyRecurringId === block.sourceDailyRecurringId) {
-              return { ...entry, startTimeIso: focusEndTimeIso, endTimeIso: breakEndTimeIso };
-            }
-            if (block.sourceTaskId && entry.sourceTaskId === block.sourceTaskId && entry.blockType === "focus") {
-              return { ...entry, label: nextLabel };
-            }
-            if (
-              block.sourceDailyRecurringId
-              && entry.sourceDailyRecurringId === block.sourceDailyRecurringId
-              && entry.blockType === "focus"
-            ) {
-              return { ...entry, label: nextLabel };
-            }
-            return entry;
-          }),
-        ),
-      );
     } else if (block.blockType === "fixed_event" || block.blockType === "recurring_event") {
       const startTimeIso = isoAtPlannerDayTime(timelineEditDraft.startTime);
       const endTimeIso = isoAtPlannerDayTime(timelineEditDraft.endTime);
       if (new Date(startTimeIso).getTime() >= new Date(endTimeIso).getTime()) return;
       await dayStore.updateTimelineEvent(PLANNER_DATE_ISO, block.id, { label: nextLabel, startTimeIso, endTimeIso });
-      setTimeline((current) =>
-        sortByStartTime(
-          current.map((entry) => (entry.id === block.id ? { ...entry, label: nextLabel, startTimeIso, endTimeIso } : entry)),
-        ),
-      );
     }
+    await Promise.all([refreshTasksFromStore(), refreshEventsFromStore(), refreshTimelineAndRelated(setTimer)]);
     clearTimelineEdit();
-  }, [clearTimelineEdit, setTimeline, timelineEditDraft.endTime, timelineEditDraft.label, timelineEditDraft.startTime]);
+  }, [
+    clearTimelineEdit,
+    refreshEventsFromStore,
+    refreshTasksFromStore,
+    refreshTimelineAndRelated,
+    setTimer,
+    timelineEditDraft.endTime,
+    timelineEditDraft.label,
+    timelineEditDraft.startTime,
+  ]);
 
   const commitCalendarMove = useCallback(async (item: CalendarItem, deltaMinutes: number): Promise<void> => {
     if (deltaMinutes === 0) return;
