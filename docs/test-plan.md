@@ -59,6 +59,7 @@ Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e
 | Spec | Covers |
 | --- | --- |
 | `first-run.spec.ts` | Date header, the four default recurring items, recurring items already on the calendar, idle timer. |
+| `header.spec.ts` | The GitHub icon opening the public repo in a new tab. |
 | `day-times.spec.ts` | Day start and end in Options, the calendar's hour range, Reset day returning tasks to the list, persistence. |
 | `tasks.spec.ts` | Add from an empty slot, cancel, remove, rename, make recurring and back. |
 | `events.spec.ts` | Add, default length, scheduling around events, edit times, remove, make recurring and back. |

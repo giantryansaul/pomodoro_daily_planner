@@ -29,6 +29,7 @@ import { useTimelineActions } from "./hooks/useTimelineActions";
 import { useCalendarImport } from "./hooks/useCalendarImport";
 import { ImportCalendarDialog } from "./calendarImport/ImportCalendarDialog";
 import { formatImportStatus } from "./calendarImport/importFlow";
+import { GitHubLink } from "./GitHubLink";
 import { OptionsMenu } from "./OptionsMenu";
 import { useTheme } from "./theme";
 
@@ -182,7 +183,10 @@ function App() {
           <p className="eyebrow"><span aria-hidden="true">🍎</span> Pom Day</p>
           <h1>{planner.dateParts.dateText}</h1>
         </div>
-        <p className="app-weekday">{planner.dateParts.weekday}</p>
+        <div className="app-header-end">
+          <p className="app-weekday">{planner.dateParts.weekday}</p>
+          <GitHubLink />
+        </div>
       </header>
 
       <section className="execution">
