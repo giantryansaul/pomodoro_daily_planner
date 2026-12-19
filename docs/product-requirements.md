@@ -65,6 +65,8 @@ Recurring tasks with a set time are the only tasks that go on the calendar by th
 
 - Timer can start, pause, resume, skip to next block, and mark block complete.
 - Active timer state survives refresh/restart through `localStorage` persistence.
+- When a pomodoro's or a break's time runs out, the browser shows one notification naming it. The app has to be open in a tab, which can be in the background.
+- The app asks for permission to notify when the user starts the timer, never on opening. It has no setting of its own for this: the user turns notifications off in the browser.
 
 ## Non-functional requirements
 

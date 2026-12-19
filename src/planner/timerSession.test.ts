@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TimerSession } from "../types";
-import { elapsedSecondsAt, pauseSession, runSession } from "./timerSession";
+import { elapsedSecondsAt, pauseSession, runSession, timeUpAtMs } from "./timerSession";
 
 const START_MS = Date.parse("2026-06-15T16:00:00.000Z");
 
@@ -55,5 +55,28 @@ describe("runSession and pauseSession", () => {
     const second = runSession(first, "block-2", START_MS + 60_000);
     expect(second.activeBlockId).toBe("block-2");
     expect(elapsedSecondsAt(second, START_MS + 60_000)).toBe(0);
+  });
+});
+
+describe("timeUpAtMs", () => {
+  it("is the full length after the start for a session run from zero", () => {
+    expect(timeUpAtMs(runSession(idleSession, "block-1", START_MS), 1500)).toBe(START_MS + 1_500_000);
+  });
+
+  it("takes off what had already run before a pause", () => {
+    expect(timeUpAtMs(runSession(idleSession, "block-1", START_MS, 600), 1500)).toBe(START_MS + 900_000);
+  });
+
+  it("is the moment the elapsed time reaches the full length", () => {
+    const session = runSession(idleSession, "block-1", START_MS, 60);
+    const endMs = timeUpAtMs(session, 1500)!;
+    expect(elapsedSecondsAt(session, endMs - 1)).toBe(1499);
+    expect(elapsedSecondsAt(session, endMs)).toBe(1500);
+  });
+
+  it("is null when the session is not running or has no readable start", () => {
+    expect(timeUpAtMs(idleSession, 1500)).toBeNull();
+    expect(timeUpAtMs(pauseSession(runSession(idleSession, "block-1", START_MS), START_MS), 1500)).toBeNull();
+    expect(timeUpAtMs({ ...idleSession, state: "running", startedAt: "not a date" }, 1500)).toBeNull();
   });
 });

@@ -1,13 +1,15 @@
 import { useMemo } from "react";
 import { dayStore } from "../dayStore";
 import { PLANNER_DATE_ISO } from "../planner/constants";
+import { askToNotify } from "../notifications";
 import { useTimerClock } from "./useTimerClock";
+import { useTimeUpNotification } from "./useTimeUpNotification";
 import {
   durationInSeconds,
   isNonPomodoroTimelineBlock,
   pomodoroSessionContext,
 } from "../planner/blocks";
-import { elapsedSecondsAt, pauseSession, runSession } from "../planner/timerSession";
+import { elapsedSecondsAt, pauseSession, runSession, timeUpAtMs } from "../planner/timerSession";
 import type { TimerCardVariant } from "../planner/types";
 import type { ScheduleBlock as Block, TimerSession } from "../types";
 
@@ -73,23 +75,33 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
     return { variant, label, remainingSeconds, progressPercent, almostDone };
   }, [activeBlock, displayedBlock, nowMs, orderedTimeline, timer]);
 
+  useTimeUpNotification({
+    timeUpAtMs: timer && activeBlock ? timeUpAtMs(timer, durationInSeconds(activeBlock)) : null,
+    nowMs,
+    title: activeBlock?.blockType === "break" ? "Break time is up" : "Pomodoro time is up",
+    body: timerUi.label,
+  });
+
   async function persistTimer(next: TimerSession): Promise<void> {
     await dayStore.upsertTimerSession(PLANNER_DATE_ISO, next);
   }
 
-  async function playBlock(blockId: string): Promise<void> {
-    if (!timer) return;
-    const next = runSession(timer, blockId, Date.now());
+  /** Sets the timer running on the user's click, which is also the moment a browser lets the app ask to notify. */
+  async function startRun(next: TimerSession): Promise<void> {
+    askToNotify();
     setTimer(next);
     await persistTimer(next);
+  }
+
+  async function playBlock(blockId: string): Promise<void> {
+    if (!timer) return;
+    await startRun(runSession(timer, blockId, Date.now()));
   }
 
   async function startTimer(): Promise<void> {
     if (!timer) return;
     if (timer.state === "paused" && timer.activeBlockId) {
-      const next = runSession(timer, timer.activeBlockId, Date.now(), timer.elapsedSeconds);
-      setTimer(next);
-      await persistTimer(next);
+      await startRun(runSession(timer, timer.activeBlockId, Date.now(), timer.elapsedSeconds));
       return;
     }
     if (timer.state === "running") return;
@@ -109,9 +121,7 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
 
     const keepElapsed =
       timer.state === "idle" && timer.activeBlockId === targetBlock.id && timer.elapsedSeconds > 0;
-    const next = runSession(timer, targetBlock.id, Date.now(), keepElapsed ? timer.elapsedSeconds : 0);
-    setTimer(next);
-    await persistTimer(next);
+    await startRun(runSession(timer, targetBlock.id, Date.now(), keepElapsed ? timer.elapsedSeconds : 0));
   }
 
   async function togglePause(): Promise<void> {

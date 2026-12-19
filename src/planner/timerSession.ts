@@ -32,3 +32,11 @@ export function runSession(
 export function pauseSession(session: TimerSession, nowMs: number): TimerSession {
   return { ...session, state: "paused", startedAt: null, elapsedSeconds: elapsedSecondsAt(session, nowMs) };
 }
+
+/** When a running session will have run for `durationSeconds`; null when it is not running. */
+export function timeUpAtMs(session: TimerSession, durationSeconds: number): number | null {
+  if (session.state !== "running" || !session.startedAt) return null;
+  const startedAtMs = Date.parse(session.startedAt);
+  if (Number.isNaN(startedAtMs)) return null;
+  return startedAtMs + (durationSeconds - session.elapsedSeconds) * 1000;
+}

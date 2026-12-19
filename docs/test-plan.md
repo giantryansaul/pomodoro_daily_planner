@@ -66,6 +66,7 @@ Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e
 | `placement.spec.ts` | Adding from the list, dragging onto the calendar with a preview, pomodoros landing after an event, the next-open-slot band, Back to list. |
 | `pomodoro-count.spec.ts` | Add and remove pomodoros, what is left to place, the 1 and 5 limits, recurring rows, persistence. |
 | `timer.spec.ts` | Start, countdown, pause, resume, reset, next break, skip, play from the calendar, reload, slowed background ticks, edits to the day leaving a running timer alone. |
+| `notifications.spec.ts` | One notification when a pomodoro or break runs out, pauses, reload, hidden tabs, sleep, asking for permission, browsers without notifications. |
 | `completion.spec.ts` | Complete and undo from the list and the calendar, the timer moving on, persistence. |
 | `conflicts.spec.ts` | The overlap message, red outlines, room for the task's name side by side, moving a task to free time, removing it from the calendar, overlaps left for the person to fix. |
 | `drag-resize.spec.ts` | Dragging an event to a new time, five-minute marks, resizing by its bottom edge. |
@@ -84,6 +85,7 @@ Rules for these tests:
 
 Still manual:
 
+- How a notification looks and sounds on the desktop, and the browser's own permission prompt (the automated tests stand in for both).
 - How the app looks: layout, spacing and colour in each theme.
 - Real Google Calendar exports (the automated test uses a small hand-written `.ics`).
 - Browsers other than Chromium, and small screens.
