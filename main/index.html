@@ -1,0 +1,3022 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pom Day test report: main (passed)</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f6f7f9; --panel: #ffffff; --text: #16202e; --muted: #5d6b7e; --line: #dfe4ea;
+      --pass: #14734a; --fail: #b3261e; --skip: #5d6b7e; --flaky: #8a5a00; --fail-bg: #fdecea; --accent: #2f56c9; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #10151f; --panel: #171e2b; --text: #e6eaf2; --muted: #98a4b8; --line: #2a3444;
+        --pass: #5fd3a0; --fail: #ff8a80; --skip: #98a4b8; --flaky: #f2c166; --fail-bg: #3a1d1c; --accent: #8fabff; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    a { color: var(--accent); }
+    header p { margin: 0.25rem 0; color: var(--muted); }
+    h1 { margin: 0 0 0.5rem; font-size: 1.75rem; }
+    h2 { margin: 2.5rem 0 0.75rem; font-size: 1.3rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; }
+    h3 { margin: 0 0 0.5rem; font-size: 1rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; }
+    h4 { margin: 1rem 0 0.25rem; font-size: 0.9rem; color: var(--muted); font-weight: 600; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; }
+    .verdict { display: inline-block; padding: 0.15rem 0.7rem; border-radius: 999px; font-weight: 700; border: 2px solid currentColor; }
+    .verdict-passed { color: var(--pass); } .verdict-failed { color: var(--fail); }
+    .totals { font-size: 1.1rem; color: var(--text); }
+    .summary, .count { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+    .file { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; margin: 0.75rem 0; }
+    .tests { list-style: none; margin: 0; padding: 0; }
+    .test { display: grid; grid-template-columns: 11.5rem 1fr auto; gap: 0.75rem; padding: 0.3rem 0; border-top: 1px solid var(--line); }
+    .tests .test:first-child { border-top: 0; }
+    .status { font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+    .status-passed { color: var(--pass); } .status-failed { color: var(--fail); }
+    .status-skipped { color: var(--skip); } .status-flaky { color: var(--flaky); }
+    .duration { color: var(--muted); font-size: 0.875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .error { grid-column: 1 / -1; margin: 0.25rem 0 0.5rem; padding: 0.75rem; background: var(--fail-bg); border-radius: 8px; overflow-x: auto; white-space: pre-wrap; }
+    .did-not-run { padding: 1rem 1.1rem; border: 1px dashed var(--fail); border-radius: 10px; color: var(--fail); }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin: 0.75rem 0; }
+    .shots figure { margin: 0; } .shots img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; display: block; }
+    .shots figcaption { color: var(--muted); font-size: 0.875rem; margin-top: 0.25rem; }
+    @media (max-width: 40rem) { .test { grid-template-columns: 1fr auto; } .status { grid-column: 1 / -1; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Pom Day test report</h1>
+      <p><span class="verdict verdict-passed">Passed</span> <span class="totals">516 passed</span></p>
+      <p>main at <a href="https://github.com/giantryansaul/pomodoro_daily_planner/commit/bba26823e7e5bfbc9d461b1fedff1eb170b9b822">bba2682</a> · 2026-12-24 18:53 UTC · <a href="https://github.com/giantryansaul/pomodoro_daily_planner/actions/runs/51647303397">workflow run</a></p>
+    </header>
+    <section class="suite" id="unit">
+      <h2>Unit tests <span class="summary">355 passed · 1.7 s</span></h2>
+      <section class="file">
+        <h3><code>src/dayStore.test.ts</code> <span class="count">67 tests</span></h3>
+        <h4>dayStore task placement</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">addTask puts a new task at the bottom, off the calendar</span>
+            <span class="duration">16 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placeTask follows the spill rule</span>
+            <span class="duration">7 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placeTask places only the remaining pomodoros</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placeTask gives each pomodoro a break that carries the task id</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placeTask refuses a completed task</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">unplaceTask keeps completed pomodoros and removes planned ones with their breaks</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moveFocusSessions moves each pomodoro with its own break, even into a place another one is leaving</span>
+            <span class="duration">3 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moveFocusSessions changes nothing when a pomodoro is gone or a time is invalid</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">unplaceTask resets the timer when it was on a removed pomodoro</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding an event over a placed task leaves the task where it is</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing a task removes its breaks too</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">changing the day end does not move anything</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing or reverting a break never changes its task&#39;s status</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reverting a pomodoro makes the break after it unfinished again, and no other break</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">renaming a task pomodoro relabels its focus blocks and leaves breaks as Break</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>dayStore syncTimeline</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">syncTimeline adopts legacy breaks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">syncTimeline keeps completed pomodoros whose recurring item is gone, and drops planned ones</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">deleting a recurring template still takes its completed pomodoros off today&#39;s calendar</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring task is laid out at its time once, sliding past events</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring task slides past a recurring calendar event</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">fixed events keep exactly one block each, which follows the event</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">resetDay sends tasks back to the list and lays recurring tasks out at their time again</span>
+            <span class="duration">4 ms</span>
+          </li>
+        </ul>
+        <h4>dayStore keeps tasks where they were placed (#7)</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">places all of a multi-pomodoro task&#39;s sessions together at the chosen slot</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">appendTaskWithPreferredStart adds the task to the bottom of the list</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not move a task when an unrelated event is added</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps one-off tasks and events in place when a recurring template is deleted</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not move other tasks when one task is removed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding a pomodoro to a placed task does not move or add blocks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">making a placed task recurring lays the recurring item out where the task was</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">making a recurring task one-off keeps its pomodoros where they are</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>dayStore storage behaviour</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">seeds day boundary defaults and the four recurring templates on first run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">replaceTasks clears sourceTaskId from existing timeline blocks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">replaceEvents drops duplicates by title, start and end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">clearDay empties the day and puts recurring items back on the calendar</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">markBlockCompleted completes the block and its source task</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>dayStore calendar import</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importCalendarEvents puts today&#39;s pieces on the timeline as fixed_event blocks</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importCalendarEvents parks later days in pending instead of creating their bundles</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importCalendarEvents only replaces the pending pieces of re-imported calendars</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importCalendarEvents drops a stale pending entry for today</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">re-import updates in place and keeps the fixed event id</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">re-import removes events no longer in a replaced calendar but leaves other calendars alone</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importing leaves placed tasks where they are</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">re-import keeps completed pomodoros and the active timer block</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">applyPendingImport adds the day&#39;s imported events once and clears its pending entry</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">applyPendingImport puts the events on a day that already has a timeline</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">getCalendarImportRecord prunes pending days that are already past</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">deleting an imported event keeps it gone after re-import</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removeImportedEvents clears imports, dismissals and pending, so the next import brings the event back</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">clearDay keeps imported events and removes manual ones</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imported events cannot be moved, renamed or made recurring</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">getCalendarImportRecord defaults includeFree to true</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">saveCalendarImportPrefs remembers picks, includeFree and the owner email</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>dayStore completion, estimates and recurring edits move nothing</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finishing one pomodoro of three leaves the task pending</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finishing the last pomodoro completes the task</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">undoing a pomodoro makes the task pending again</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">increment adds an unplaced pomodoro and changes no block</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">decrement takes away an unplaced pomodoro first</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">decrement removes the latest planned pomodoro when all are placed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">decrement resets the timer on the removed pomodoro</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">decrement never goes below the completed count</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">raising the estimate of a finished task makes it pending again without moving blocks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">raising the estimate keeps a task ticked off by hand with no pomodoros completed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lowering the estimate keeps a task ticked off by hand completed</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring +1 adds a pomodoro straight after its last one, past an event</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">changing a recurring time keeps completed pomodoros</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">changing a recurring time lays its planned pomodoros out at the new time</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moving a pomodoro takes only its own break when another task&#39;s pomodoro ends at the same time</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/theme.test.ts</code> <span class="count">3 tests</span></h3>
+        <h4>resolveInitialTheme</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses a saved theme over the system setting</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">follows the system setting when nothing is saved</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">ignores a saved value that is not a known theme</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>scripts/test-report/model.test.ts</code> <span class="count">35 tests</span></h3>
+        <h4>fromVitestJson</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is a unit section that ran</span>
+            <span class="duration">10 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists files by their path inside the repo</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">groups tests by their describe blocks, in order of first appearance</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts tests outside any describe in a group with an empty title</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts passed, failed and skipped and adds up the time</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the first failure message of a failed test</span>
+            <span class="duration">2 ms</span>
+          </li>
+        </ul>
+        <h4>fromPlaywrightJson</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">makes one section per project: browser tests, then the README screenshot</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">groups tests by spec file and describe</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">marks a test that failed and then passed on retry as flaky, with the time of every attempt</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the last attempt&#39;s error for a failed test, without terminal colour codes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">notes when a skipped test is parked as a known issue</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts each status</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>results that are missing or damaged</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a missing vitest result is a unit section that did not run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a missing playwright result is a browser section that did not run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">vitest output shaped like {} does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">vitest output shaped like {&quot;testResults&quot;:&quot;nope&quot;} does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">vitest output shaped like %j does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">vitest output shaped like &quot;text&quot; does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">vitest output shaped like 42 does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playwright output shaped like {} does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playwright output shaped like {&quot;suites&quot;:&quot;nope&quot;} does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playwright output shaped like %j does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playwright output shaped like &quot;text&quot; does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playwright output shaped like 42 does not throw</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a playwright run that listed no tests did not run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>failures that are not a failed test</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists a test file that failed to load, with the reason</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">marks a file whose setup failed, even though its tests only show as skipped</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts each such file as a failure, so the run is failed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not add a file-level failure on top of a failed test in the same file</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">never reports a run vitest calls failed as passed, even with no failure recorded</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows errors playwright reports outside any test</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a playwright run with only a global error ran, and failed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>overall</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adds the sections together</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is failed when a unit or browser section did not run, even with no failures</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is passed when everything ran and nothing failed; flaky and skipped tests do not fail it</span>
+            <span class="duration">1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>scripts/test-report/render.test.ts</code> <span class="count">22 tests</span></h3>
+        <h4>renderHtml</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is a complete HTML document</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists every test by name</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows file paths and describe titles</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows test names containing HTML as text</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows error messages as text</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says what was tested and links to the commit and the run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">gives the overall result and totals</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">labels each status in words, not only by colour</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">links to the full Playwright report and shows both screenshots</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows a file that failed to load, with its reason as text</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">writes very short durations as valid HTML</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">needs no JavaScript</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves out the screenshots and the Playwright link when there are none</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says so when a section did not run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">works without commit or run links</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>renderMarkdown</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">starts with the overall result and totals</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">has one line per section</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists each failed test once, with its name as literal text</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps a backtick in a test name from ending the code span</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists a file that failed outside its tests</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">links to the full report when there is one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says when a section did not run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/calendarImport/extractEvents.test.ts</code> <span class="count">19 tests</span></h3>
+        <h4>extractImportInputs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imports a timed meeting with UTC times</span>
+            <span class="duration">5 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lands an evening-local meeting on its local day</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skips all-day, cancelled, and declined events</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imports tentative and needs-action meetings, sorted by start</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">drops free events only when includeFree is off</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">titles an untitled event Busy</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">clips an overnight event into both days</span>
+            <span class="duration">12 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses local midnights on the 25-hour DST day</span>
+            <span class="duration">4 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">expands a weekly series with an EXDATE and a moved instance</span>
+            <span class="duration">6 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not attach another series&#39; exception</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imports an instance moved into the window from after it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imports an exception whose series is not in the file</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dedupes a meeting present in two calendars and honors a decline in either</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">matches the owner by mailto, never by CN</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses the fallback email when the source has none</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skips a VEVENT without DTSTART and still imports the rest</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skips an event with a malformed date and still imports the rest</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skips an unparsable calendar when another calendar parses</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">throws CalendarFileError for unparseable text</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/calendarImport/importFlow.test.ts</code> <span class="count">8 tests</span></h3>
+        <h4>importWindowDates</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">covers today and the next 6 days, across a month end</span>
+            <span class="duration">2 ms</span>
+          </li>
+        </ul>
+        <h4>defaultCalendarPicks</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps remembered picks and ticks calendars never seen before</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">forces the only calendar in a file to be picked even if remembered as unticked</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>needsOwnerEmail</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">asks when a ticked calendar has no owner email and none is remembered</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not ask when the calendar without an email is unticked</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not ask when an email is remembered</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>formatImportStatus</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows the local import time and today&#39;s count</span>
+            <span class="duration">16 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses the singular for one event and the plural for none</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/calendarImport/mergeImported.test.ts</code> <span class="count">10 tests</span></h3>
+        <h4>mergeImportedEvents</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps manual events untouched</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">inserts unmatched incoming events as imports with a new id</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">updates a matched event in place and keeps its id</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removes events of a replaced calendar that are no longer present</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps events of a calendar that was not in the file</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removes all events of a calendar that is in the file but unticked</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not re-add a dismissed event</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moves an event to another calendar without duplicating it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dedupes incoming events by externalId</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">drops zero-length incoming pieces</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/calendarImport/readCalendarFile.test.ts</code> <span class="count">6 tests</span></h3>
+        <h4>readCalendarFile</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reads each .ics entry of a Google export zip</span>
+            <span class="duration">6 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">splits on the last underscore</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps underscores inside the calendar id</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses an email-like single-file name as the calendar id</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reads a single .ics without an id in its name</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">rejects a non-calendar file</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/blocks.test.ts</code> <span class="count">5 tests</span></h3>
+        <h4>showsBackToList</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows on a planned pomodoro of a one-off task</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">hides on a completed pomodoro, where Back to list would do nothing</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">hides on recurring pomodoros, events and breaks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>calendarDeleteActionLabel</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says Delete task on a task&#39;s pomodoro, since the trash deletes the whole task</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps Remove from calendar on events</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/bootstrapMappers.test.ts</code> <span class="count">2 tests</span></h3>
+        <h4>mapStoreEventsToClientRows</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">maps stored UTC event times to local HH:MM</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">flags imported events</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/calendar.test.ts</code> <span class="count">18 tests</span></h3>
+        <h4>buildCalendarItems lanes</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps a lone focus session full width</span>
+            <span class="duration">3 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts a focus session and an overlapping event side by side</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">still splits overlapping events into lanes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">treats a session ending exactly when an event starts as not overlapping</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>findTimelineConflicts / countTimelineConflicts</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finds nothing on a clean timeline</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">names the focus session and the event it overlaps</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts a focus session&#39;s break as part of it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">flags overlapping focus sessions</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">allows events to overlap each other</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">flags an item whose end is not after its start</span>
+            <span class="duration">1 ms</span>
+          </li>
+        </ul>
+        <h4>pointerToStartMs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pointerToStartMs maps the grid height to local time, rounded to 5 minutes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pointerToStartMs returns null above and below the grid</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>slotOffersAddTask</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">offers Add task on slots that start before the day end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not offer Add task on slots at or after the day end, where nothing could be placed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>buildCalendarItems focus and break pairing</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pairs each focus block with its own task&#39;s break when two pomodoros start together</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finds the break when an event starting at the focus end sorts ahead of it, so the clash shows</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">still adopts an adjacent break with no source</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not take another task&#39;s break</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/calendarItemLayout.test.ts</code> <span class="count">10 tests</span></h3>
+        <h4>movedStartIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps 5-minute positions</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts an odd start on the 5-minute grid</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>movedStartIso day bounds</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not move before the start of the day</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the whole span (with break) inside the day</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>clampResizeEndIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">rounds to 5 minutes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps 30 minutes minimum</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>previewTimeRange</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows saved times when not dragging</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows the moved times while dragging</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows the preview end while resizing</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">drags the break start along with a focus block</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/constants.test.ts</code> <span class="count">3 tests</span></h3>
+        <h4>localDateIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">uses the local calendar day, not the UTC one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pads month and day</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>addDaysIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adds days across the DST change and year end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/nextSlotBand.test.ts</code> <span class="count">6 tests</span></h3>
+        <h4>nextOpenSlotBand</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is null without a slot or a task</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">covers one pomodoro of a long gap</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is cut short by a gap under 30 minutes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>keyboardPlacementStartIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">places at the next open slot when the handle is activated from the keyboard</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does nothing for a mouse click, which ends a pointer drag that did not move</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does nothing when there is no open slot</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/overlaps.test.ts</code> <span class="count">10 tests</span></h3>
+        <h4>overlappingTasks</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is empty when nothing overlaps</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">offers to move a task past the event it overlaps, or take it off the calendar</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists each task once, naming everything it overlaps</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">can move a recurring task but not remove it, because it would be laid out again</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moves only the pomodoros that overlap, and skips time that is already taken</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not move a task into time that has already passed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">falls back to the first gap after the overlap once nothing is left of the day</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">offers no move when the rest of the day is full</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves completed pomodoros where they are</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">separates two pomodoros of the same task that overlap each other</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/placement.test.ts</code> <span class="count">15 tests</span></h3>
+        <h4>placePomodoros</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the user&#39;s example: 3 pomodoros around a one-hour event</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dropping inside an event starts after it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skips a gap shorter than 30 minutes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">places back to back with no gaps</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stops at the day end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">places nothing at or after the day end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">rounds the start to 5 minutes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">spills past an event that ends off a 5-minute mark onto the next mark</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>five-minute rounding</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">roundToFiveMinutes picks the nearest mark</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">ceilToFiveMinutes keeps 10:05, and turns 10:05:01 into 10:10</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>nextOpenSlot</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finds the first 30-minute gap from now</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">starts at the day start when now is earlier</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">returns null when the day is over</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>busyRangesFromTimeline</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">excludes the given ids</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>focusAndBreakBlocks</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">gives the break the pomodoro&#39;s source ids</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/taskPlacement.test.ts</code> <span class="count">6 tests</span></h3>
+        <h4>taskPlacement</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">not placed when no pomodoro is on the calendar</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">partial shows &quot;2 of 3 on calendar&quot;</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placed and completed have no label</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">estimate missing counts as 1</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">focusBlockCountsByTaskId ignores breaks and recurring blocks</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">firstTaskWithRoom picks the first unplaced or partial task in list order</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/timerSession.test.ts</code> <span class="count">11 tests</span></h3>
+        <h4>elapsedSecondsAt</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adds the time since a running session started to what it had already run</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts whole seconds only</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not move while the session is paused</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">never goes back below the saved time when the clock is behind the start</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">falls back to the saved time when a running session has no readable start</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>runSession and pauseSession</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not count the time spent paused</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">starts a block from zero unless told how much has already run</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>timeUpAtMs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is the full length after the start for a session run from zero</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">takes off what had already run before a pause</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is the moment the elapsed time reaches the full length</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is null when the session is not running or has no readable start</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>.claude/skills/check-in/facts.test.ts</code> <span class="count">25 tests</span></h3>
+        <h4>issueFromBranch</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reads the number after the type</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">ignores numbers that are not an issue</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>branches</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts commits that are not on main</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">treats a cherry-picked commit as landed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts a commit added on top of a merged branch</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">treats a squash-merged branch as landed, but not commits added to it later</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not trust a PR that merged into another branch</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts an edit made inside a merge commit, but not a clean merge of main</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">counts commits that only the branch on GitHub has</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists main only for commits that were never pushed</span>
+            <span class="duration">478 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves out branches with unrelated history, but not their worktrees</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists a remote branch only when there is no local one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>worktrees</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists uncommitted files, including new ones</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">knows a detached worktree at a merged commit has landed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">knows a worktree on a squash-merged branch has landed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">marks the main checkout and the current one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>stashes and known bugs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists stashes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finds test.fixme titles, also when split over lines</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>GitHub</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reads labels and open blockers</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">sums up the checks, the conflict and the issues it closes</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not tie a fork&#39;s PR to a branch of the same name here</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>when something cannot be read</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports a GitHub failure and still returns the git facts</span>
+            <span class="duration">425 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports a missing base branch instead of dropping every branch</span>
+            <span class="duration">49 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports that the remote could not be refreshed</span>
+            <span class="duration">260 ms</span>
+          </li>
+        </ul>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">changes nothing in the repo</span>
+            <span class="duration">13 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>.claude/skills/check-in/report.test.ts</code> <span class="count">55 tests</span></h3>
+        <h4>pull requests</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">needs you when it is ready to merge</span>
+            <span class="duration">3 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is running while checks run or a session works on it</span>
+            <span class="duration">1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">needs you when it fails or conflicts and nobody is on it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is stranded as a draft nobody is on</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says when commits here were not pushed to it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not promise a merge before GitHub has checked for conflicts</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is running when this checkout is the one fixing it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves out merged and closed ones</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>issues</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">needs you when it has a question or needs a person</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts everything to triage on one line</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is ready without open blockers and blocked with them</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is listed once, by its PR, when it has an open one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stays listed when its session is done but the issue is still open</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is running when this checkout is the one working on it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says when a branch already holds work for it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves out closed ones</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>sessions</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">needs you when it waits, failed or finished unread</span>
+            <span class="duration">8 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is running once, together with its issue</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">finds its issue by title, then PR, then branch</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">can close once its PR is merged or its issue is closed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">can close when idle with no PR or issue, saying since when</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the worktree and branch of a session in state needs_input</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the worktree and branch of a session in state failed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the worktree and branch of a session in state unread</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps the worktree and branch of a session in state undefined</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stays open while its branch holds commits that are not on main</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stays open while another session uses its worktree</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stays listed when its own PR merged but its branch has a newer open one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows its id when it has no title</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">stays open while its own worktree holds unfinished work</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is stranded when idle on an issue that is still open with no PR</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>branches</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is stranded with commits that are not on main and no PR</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says when the commits came after the merge, or the PR was closed</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is not stranded with an open PR or a session at work in it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says when main itself was never pushed, and never offers to close it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts merged local branches on one line</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>worktrees</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps a merged branch while its worktree has uncommitted files</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">can close when clean and merged, but not the main or current one</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps one that a session is working in</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">warns on each one when sessions were not checked</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports this checkout&#39;s work when its branch names no issue</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is stranded on a branch that shares no history with main</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports a detached main checkout that holds commits</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is stranded when detached with commits that are not on main</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reports the main checkout&#39;s files without blaming an idle session that shares it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows a running session&#39;s uncommitted files with the session</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>stashes and known bugs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts stashes on one line</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists a known bug until an open issue names it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>renderReport</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts Needs you first, oldest first, and leaves out empty groups</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says what was not checked instead of reporting nothing</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not call anything closable or missing that it could not check</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">does not let a title add a link of its own</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">says so when there is nothing</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps titles from breaking the links</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">never drops a piece of work, whatever the combination</span>
+            <span class="duration">91 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/dayCalendar/blockFit.test.ts</code> <span class="count">14 tests</span></h3>
+        <h4>fitBlockActions</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows everything, the break&#39;s time included, when there is room</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">drops the break&#39;s time before anything else</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">then puts the name over the time, still with every button</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moves what still does not fit into the menu, the break first</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">leaves most of a phone&#39;s block to the name, with Play and the menu beside it</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adds Complete on a larger phone</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">gives an event&#39;s name the same room</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">keeps Play beside the menu when two blocks share a phone&#39;s width</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">puts every button in the menu when even Play would squeeze out the name</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">never loses a button or shows it twice, at any width</span>
+            <span class="duration">147 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows everything until the calendar has been measured</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>calendarBlockWidth</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is the grid less its side margins for a block on its own</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is one lane of the grid for a block that shares the width</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is unknown until the grid has been measured</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>src/planner/dayCalendar/listTaskDrop.test.ts</code> <span class="count">5 tests</span></h3>
+        <h4>listTaskDropStartIso</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">sends the pointer&#39;s start, so the store repeats the preview&#39;s computation</span>
+            <span class="duration">2 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">returns null off the grid or when nothing fits before the day end</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">listTaskDropPreview is null when the pointer is off the grid</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+        <h4>listTaskPreviewAtPointer</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">recomputes from the last pointer position when the grid scrolls under a still pointer</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">is null when the pointer is beside the grid or there is no grid</span>
+            <span class="duration">&lt;1 ms</span>
+          </li>
+        </ul>
+      </section>
+    </section>
+    <section class="suite" id="browser">
+      <h2>Browser tests <span class="summary">159 passed · 2 min 29 s</span></h2>
+      <p><a href="e2e/index.html">Open the full Playwright report</a> for each test's steps, and screenshots and traces of failures.</p>
+      <section class="file">
+        <h3><code>e2e/calendar-import.spec.ts</code> <span class="count">10 tests</span></h3>
+        <h4>calendar import</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importing an .ics file adds today&#39;s meetings as events</span>
+            <span class="duration">574 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the options menu reports when the import happened and how many events are today</span>
+            <span class="duration">596 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imported events have locked times and cannot be made recurring</span>
+            <span class="duration">391 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">cancelling the import dialog adds nothing</span>
+            <span class="duration">363 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">importing the same file twice does not duplicate events</span>
+            <span class="duration">466 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">remove imported events takes them all away again</span>
+            <span class="duration">479 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">clear day keeps imported events</span>
+            <span class="duration">474 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">imported events survive a reload</span>
+            <span class="duration">456 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a file with nothing in the next seven days says so</span>
+            <span class="duration">388 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a file that is not a calendar is refused with an explanation</span>
+            <span class="duration">330 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/completion.spec.ts</code> <span class="count">10 tests</span></h3>
+        <h4>completion</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing a task strikes it through and offers undo</span>
+            <span class="duration">472 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing a task marks every one of its sessions done on the calendar</span>
+            <span class="duration">502 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">undo makes the task and its sessions unfinished again</span>
+            <span class="duration">530 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing one session of several leaves the other sessions to do</span>
+            <span class="duration">477 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing one session of several leaves the task itself unfinished</span>
+            <span class="duration">461 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing the last session completes the task</span>
+            <span class="duration">513 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">undoing a session on the calendar makes it playable again</span>
+            <span class="duration">330 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing the running session moves the timer to the next block</span>
+            <span class="duration">365 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a completed recurring task is still completed after a reload</span>
+            <span class="duration">326 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring event can be completed and undone</span>
+            <span class="duration">324 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/conflicts.spec.ts</code> <span class="count">9 tests</span></h3>
+        <h4>overlapping tasks</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a plan with no overlaps shows no message</span>
+            <span class="duration">605 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the message says which tasks overlap</span>
+            <span class="duration">688 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">every overlapping block has a red outline, recurring tasks and the active one included</span>
+            <span class="duration">553 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">side by side, the break is one button and the buttons stay off the task&#39;s name</span>
+            <span class="duration">716 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">on a small screen an overlapping task still shows its name</span>
+            <span class="duration">683 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moving a task takes it to the next free time and clears the overlap</span>
+            <span class="duration">846 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing a task takes it off the calendar but keeps it in the list</span>
+            <span class="duration">755 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring task can be moved but not removed</span>
+            <span class="duration">544 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">an overlap is left for the person to fix, and clears once the event moves away</span>
+            <span class="duration">854 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/day-times.spec.ts</code> <span class="count">9 tests</span></h3>
+        <h4>day start and end times</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">first run plans a 7 AM to 7 PM day</span>
+            <span class="duration">278 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">an earlier day start extends the calendar upward</span>
+            <span class="duration">266 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a later day end extends the calendar downward</span>
+            <span class="duration">342 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">an earlier day end trims the calendar when nothing is scheduled after it</span>
+            <span class="duration">366 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the calendar keeps showing blocks scheduled before a later day start</span>
+            <span class="duration">314 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">day end only offers times after day start</span>
+            <span class="duration">314 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moving day start past day end pushes day end later</span>
+            <span class="duration">372 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reset day puts one-off tasks back on the list instead of planning them</span>
+            <span class="duration">569 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">day times survive a reload</span>
+            <span class="duration">438 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/drag-resize.spec.ts</code> <span class="count">3 tests</span></h3>
+        <h4>dragging and resizing on the calendar</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dragging an event down an hour moves it an hour later</span>
+            <span class="duration">713 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">an event can be dropped on a five-minute mark</span>
+            <span class="duration">687 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dragging an event&#39;s bottom edge down makes it longer</span>
+            <span class="duration">762 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/events.spec.ts</code> <span class="count">10 tests</span></h3>
+        <h4>events</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding an event lists it with its time range and shows it on the calendar</span>
+            <span class="duration">403 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a new event defaults to thirty minutes from the slot that was hovered</span>
+            <span class="duration">332 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">cancelling the event dialog adds nothing</span>
+            <span class="duration">395 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">tasks added after an event are scheduled around it</span>
+            <span class="duration">617 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">editing an event&#39;s times on the calendar moves it there</span>
+            <span class="duration">495 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">editing an event&#39;s times on the calendar also updates the Calendar events list</span>
+            <span class="duration">573 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">editing a recurring event&#39;s times on the calendar also updates the Calendar events list</span>
+            <span class="duration">329 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing an event from the list removes it from the calendar</span>
+            <span class="duration">460 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing an event from the calendar removes it from the list</span>
+            <span class="duration">492 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">make recurring turns an event into a recurring one, and stop repeating turns it back</span>
+            <span class="duration">584 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/first-run.spec.ts</code> <span class="count">4 tests</span></h3>
+        <h4>first run</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">shows the frozen date and weekday</span>
+            <span class="duration">214 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">lists the four default recurring items</span>
+            <span class="duration">197 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">generates a timeline on first load</span>
+            <span class="duration">247 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">timer starts idle on the first runnable block</span>
+            <span class="duration">259 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/header.spec.ts</code> <span class="count">1 test</span></h3>
+        <h4>header</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the GitHub icon opens the public repo in a new tab and leaves the planner open</span>
+            <span class="duration">348 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/notifications.spec.ts</code> <span class="count">15 tests</span></h3>
+        <h4>notifications when the time runs out</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a pomodoro running out shows one notification</span>
+            <span class="duration">5.2 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a break running out shows a notification</span>
+            <span class="duration">1.1 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a pomodoro and the break after it each show their own</span>
+            <span class="duration">5.2 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">time spent paused does not count</span>
+            <span class="duration">5.0 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing a task before its time is up shows nothing for it</span>
+            <span class="duration">2.1 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">it does not wait for the once-a-second redraw, which browsers slow down in a hidden tab</span>
+            <span class="duration">414 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">waking the computer after the time ran out shows it straight away</span>
+            <span class="duration">1.6 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a reload part-way through still notifies</span>
+            <span class="duration">5.4 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a reload after the time ran out does not notify again</span>
+            <span class="duration">5.5 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">time that ran out while the page was closed does not notify on opening it</span>
+            <span class="duration">790 ms</span>
+          </li>
+        </ul>
+        <h4>permission to show notifications</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the app asks when the timer is started, not on opening</span>
+            <span class="duration">281 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the app asks when a block is played from the calendar</span>
+            <span class="duration">295 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">after a no, the app does not ask again and the timer works as before</span>
+            <span class="duration">4.3 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the timer works in a browser without notifications</span>
+            <span class="duration">4.2 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the timer works in a browser that refuses to show them from a page</span>
+            <span class="duration">4.7 s</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/options.spec.ts</code> <span class="count">8 tests</span></h3>
+        <h4>options menu</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">first run follows the system colour preference</span>
+            <span class="duration">235 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">choosing the Light theme applies it and survives a reload</span>
+            <span class="duration">376 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">choosing the Dark theme applies it and survives a reload</span>
+            <span class="duration">358 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">choosing the Paper theme applies it and survives a reload</span>
+            <span class="duration">379 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the panel closes on Escape and on a click outside</span>
+            <span class="duration">338 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reset day clears completions and timer progress but keeps tasks</span>
+            <span class="duration">804 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">clear day removes one-off tasks and events and keeps recurring items</span>
+            <span class="duration">644 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">declining the clear day confirmation changes nothing</span>
+            <span class="duration">429 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/persistence.spec.ts</code> <span class="count">2 tests</span></h3>
+        <h4>persistence</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">tasks, events and their calendar blocks survive a reload</span>
+            <span class="duration">625 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a new browser profile starts from first-run defaults</span>
+            <span class="duration">624 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/placement.spec.ts</code> <span class="count">8 tests</span></h3>
+        <h4>placing tasks on the calendar</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a task added from the list is marked as not on the calendar</span>
+            <span class="duration">333 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dragging a task onto the calendar places its pomodoros back to back</span>
+            <span class="duration">580 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pomodoros that would overlap an event go after it, and the preview shows that first</span>
+            <span class="duration">823 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">Escape cancels a drag and places nothing</span>
+            <span class="duration">519 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the next open slot names the next task and places it with a click</span>
+            <span class="duration">400 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">Back to list takes a task off the calendar but keeps it</span>
+            <span class="duration">639 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding an event over a placed task does not move the task</span>
+            <span class="duration">725 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">placements survive a reload</span>
+            <span class="duration">663 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/pomodoro-count.spec.ts</code> <span class="count">6 tests</span></h3>
+        <h4>pomodoro count</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">add pomodoro raises the estimate and leaves the new session to be placed</span>
+            <span class="duration">468 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">remove pomodoro removes one session for that task</span>
+            <span class="duration">446 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">remove is disabled at one pomodoro and add at five</span>
+            <span class="duration">576 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">changing one task&#39;s count leaves other tasks alone</span>
+            <span class="duration">440 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring task&#39;s count can be raised and lowered</span>
+            <span class="duration">313 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the count survives a reload</span>
+            <span class="duration">549 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/small-screens.spec.ts</code> <span class="count">19 tests</span></h3>
+        <h4>small screens</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 360px the page does not scroll sideways</span>
+            <span class="duration">207 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 360px every button on a block is inside it and clear of the name</span>
+            <span class="duration">453 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 375px the page does not scroll sideways</span>
+            <span class="duration">180 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 375px every button on a block is inside it and clear of the name</span>
+            <span class="duration">422 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 390px the page does not scroll sideways</span>
+            <span class="duration">197 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 390px every button on a block is inside it and clear of the name</span>
+            <span class="duration">441 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 414px the page does not scroll sideways</span>
+            <span class="duration">195 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 414px every button on a block is inside it and clear of the name</span>
+            <span class="duration">462 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 430px the page does not scroll sideways</span>
+            <span class="duration">200 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">at 430px every button on a block is inside it and clear of the name</span>
+            <span class="duration">466 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the break moves into the menu, and plays from there</span>
+            <span class="duration">380 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">with a little more room the break is its coffee button, without the time</span>
+            <span class="duration">250 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the menu holds the buttons that do not fit</span>
+            <span class="duration">513 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing from the menu completes the task and closes the menu</span>
+            <span class="duration">443 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a block can be given a new time from the menu</span>
+            <span class="duration">537 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a task can go back to the list from the menu</span>
+            <span class="duration">446 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">Escape closes the menu and returns to its button</span>
+            <span class="duration">290 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">tapping elsewhere closes the menu</span>
+            <span class="duration">335 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a wide screen needs no menu and shows when the break starts</span>
+            <span class="duration">250 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/tasks.spec.ts</code> <span class="count">12 tests</span></h3>
+        <h4>tasks</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding a task from an empty slot lists it and schedules one session per pomodoro</span>
+            <span class="duration">418 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a new task defaults to one pomodoro</span>
+            <span class="duration">370 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">cancelling the task dialog adds nothing</span>
+            <span class="duration">372 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing a task removes its row and its sessions</span>
+            <span class="duration">461 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">deleting a task from one of its sessions removes the whole task</span>
+            <span class="duration">433 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">renaming a session from the calendar relabels it there</span>
+            <span class="duration">515 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">renaming a session from the calendar also renames the task in Today&#39;s Tasks</span>
+            <span class="duration">548 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">renaming a recurring session from the calendar also renames it in Today&#39;s Tasks</span>
+            <span class="duration">351 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">cancelling a calendar edit keeps the old label</span>
+            <span class="duration">476 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">make recurring turns a task into a recurring one, and stop repeating turns it back</span>
+            <span class="duration">492 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a recurring task is still recurring after a reload</span>
+            <span class="duration">530 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing a recurring task asks first, then removes it</span>
+            <span class="duration">246 ms</span>
+          </li>
+        </ul>
+      </section>
+      <section class="file">
+        <h3><code>e2e/timer.spec.ts</code> <span class="count">33 tests</span></h3>
+        <h4>timer</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">start runs the first unfinished block and names it</span>
+            <span class="duration">291 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the clock counts down one second per second while running</span>
+            <span class="duration">3.0 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the timer does not move until it is started</span>
+            <span class="duration">223 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">pause freezes the time and start resumes from there</span>
+            <span class="duration">737 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reset returns the block to its full length, paused</span>
+            <span class="duration">563 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">go to next break starts the five-minute break after the current session</span>
+            <span class="duration">497 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">skip to next task moves on to the next focus session</span>
+            <span class="duration">498 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a multi-pomodoro task counts its sessions in the label</span>
+            <span class="duration">483 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playing a block from the calendar makes it the running block</span>
+            <span class="duration">298 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">playing a break from the calendar starts that break</span>
+            <span class="duration">286 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the time never goes below zero</span>
+            <span class="duration">4.3 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">when a session&#39;s time runs out the timer moves on by itself</span>
+            <span class="duration">4.3 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">when a break&#39;s time runs out the next session starts</span>
+            <span class="duration">1.3 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">when the last block of the day runs out the timer ends</span>
+            <span class="duration">6.0 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">time that ran out while the page was closed moves the timer on by one block, starting now</span>
+            <span class="duration">697 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">time that ran out while the computer slept moves the timer on by one block, starting now</span>
+            <span class="duration">597 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a running session that is already marked done still moves on when its time runs out</span>
+            <span class="duration">4.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a session paused in another tab is not completed by this one</span>
+            <span class="duration">4.6 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">reloading mid-session keeps the same block active and running</span>
+            <span class="duration">514 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a paused session keeps its elapsed time across a reload</span>
+            <span class="duration">529 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a running session keeps its elapsed time across a reload</span>
+            <span class="duration">657 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">a running session saved without a start time carries on counting</span>
+            <span class="duration">545 ms</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">the time stays right when the browser slows the page&#39;s timers down</span>
+            <span class="duration">333 ms</span>
+          </li>
+        </ul>
+        <h4>editing the day while the timer runs</h4>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding a task</span>
+            <span class="duration">1.6 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding an event</span>
+            <span class="duration">1.6 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing another task</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">removing an event</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">renaming another task on the calendar</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">completing another task</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding a pomodoro to another task</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">dragging a task onto the calendar</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">moving another task back to the list</span>
+            <span class="duration">1.7 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">adding a pomodoro to the running task</span>
+            <span class="duration">1.5 s</span>
+          </li>
+        </ul>
+      </section>
+    </section>
+    <section class="suite" id="screenshot">
+      <h2>README screenshot <span class="summary">2 passed · 12.2 s</span></h2>
+      <div class="shots">
+        <figure>
+          <a href="screenshots/pomday-light.png"><img src="screenshots/pomday-light.png" alt="Pom Day, light theme"></a>
+          <figcaption>Light theme: what the README shows once this is on main</figcaption>
+        </figure>
+        <figure>
+          <a href="screenshots/pomday-dark.png"><img src="screenshots/pomday-dark.png" alt="Pom Day, dark theme"></a>
+          <figcaption>Dark theme: what the README shows once this is on main</figcaption>
+        </figure>
+      </div>
+      <section class="file">
+        <h3><code>e2e/readme-screenshot.spec.ts</code> <span class="count">2 tests</span></h3>
+        <ul class="tests">
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">README screenshot (light)</span>
+            <span class="duration">6.2 s</span>
+          </li>
+          <li class="test">
+            <span class="status status-passed"><span aria-hidden="true">✓</span> passed</span>
+            <span class="name">README screenshot (dark)</span>
+            <span class="duration">6.0 s</span>
+          </li>
+        </ul>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
