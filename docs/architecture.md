@@ -21,7 +21,8 @@ src/
   planner/taskPlacement.ts  # Per-task placement status and the first task with room
   planner/nextSlotBand.ts   # Props for the next-open-slot band
   notifications.ts      # The only module that touches the browser's Notification API
-  hooks/useTimeUpNotification.ts  # Notifies once when the running session's time runs out
+  hooks/useTimeUp.ts    # Reports once when the running session's time runs out
+  hooks/useBlockCompletion.ts  # Completes a block, by hand or when its time runs out, and starts the next one
   storage/local.ts      # Typed JSON wrapper over window.localStorage
   types.ts              # Shared domain types
 ```
