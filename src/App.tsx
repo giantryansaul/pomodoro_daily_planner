@@ -24,6 +24,7 @@ import {
 } from "./planner/time";
 import type { TimerSession } from "./types";
 import { usePlannerDayState } from "./hooks/usePlannerDayState";
+import { useBlockCompletion } from "./hooks/useBlockCompletion";
 import { useTimerControls } from "./hooks/useTimerControls";
 import { useTimelineActions } from "./hooks/useTimelineActions";
 import { useCalendarImport } from "./hooks/useCalendarImport";
@@ -48,16 +49,24 @@ function App() {
   const calendarGridRef = useRef<HTMLDivElement | null>(null);
   const planner = usePlannerDayState(setTimer);
   const orderedTimeline = useMemo(() => sortByStartTime(planner.timeline), [planner.timeline]);
-  const timerControls = useTimerControls({ orderedTimeline, timer, setTimer });
-  const timelineActions = useTimelineActions({
+  const { completeBlock, completeTimedOutBlock } = useBlockCompletion({
     orderedTimeline,
+    setRecurring: planner.setRecurring,
+    setTimeline: planner.setTimeline,
+    timer,
+    setTimer,
+    refreshTasksFromStore: planner.refreshTasksFromStore,
+    refreshTimelineAndRelated: planner.refreshTimelineAndRelated,
+  });
+  const timerControls = useTimerControls({ orderedTimeline, timer, setTimer, completeTimedOutBlock });
+  const timelineActions = useTimelineActions({
     recurring: planner.recurring,
     setRecurring: planner.setRecurring,
     setTimeline: planner.setTimeline,
     dayEndTime: planner.dayEndTime,
-    timer,
     setTimer,
     playBlock: timerControls.playBlock,
+    completeBlock,
     refreshTasksFromStore: planner.refreshTasksFromStore,
     refreshEventsFromStore: planner.refreshEventsFromStore,
     refreshTimelineAndRelated: planner.refreshTimelineAndRelated,

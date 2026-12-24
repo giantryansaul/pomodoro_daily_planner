@@ -1436,14 +1436,20 @@ export const dayStore = {
     const reopenAllRecurringFocuses =
       Boolean(recurringId) && target.blockType === "focus";
 
+    const reopenedIds = new Set(
+      bundle.timeline
+        .filter((block) =>
+          block.id === blockId
+          || (reopenAllRecurringFocuses && block.sourceDailyRecurringId === recurringId && block.blockType === "focus"))
+        .map((block) => block.id),
+    );
+    // A break that ran out is completed too; reopen it with its pomodoro, or running that again would skip it.
+    const reopenedFocuses = bundle.timeline.filter((block) => reopenedIds.has(block.id) && block.blockType === "focus");
     bundle.timeline = bundle.timeline.map((block) => {
-      if (reopenAllRecurringFocuses && block.sourceDailyRecurringId === recurringId && block.blockType === "focus") {
-        return { ...block, status: "planned" as const };
-      }
-      if (block.id === blockId) {
-        return { ...block, status: "planned" as const };
-      }
-      return block;
+      const isBreakOfReopened =
+        block.blockType === "break"
+        && reopenedFocuses.some((focus) => sameSource(focus, block) && startsAtEndOf(block, focus));
+      return reopenedIds.has(block.id) || isBreakOfReopened ? { ...block, status: "planned" as const } : block;
     });
 
     if (target.sourceTaskId && target.blockType === "focus") {

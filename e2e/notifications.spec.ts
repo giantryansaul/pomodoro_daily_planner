@@ -53,7 +53,9 @@ test.describe("notifications when the time runs out", () => {
     expect(await shownNotifications(page)).toEqual([]);
     await advance(page, 1);
     expect(await shownNotifications(page)).toEqual([INBOX_ZERO_TIME_UP]);
-    await advance(page, 10 * 60);
+    // Almost to the end of the break that follows, which has a notification of its own.
+    await expect(timerCard(page)).toContainText("5:00");
+    await advance(page, 5 * 60 - 1);
     expect(await shownNotifications(page)).toHaveLength(1);
   });
 
@@ -71,7 +73,7 @@ test.describe("notifications when the time runs out", () => {
     const timer = timerCard(page);
     await timer.getByRole("button", { name: "Start timer" }).click();
     await advance(page, 25 * 60);
-    await timer.getByRole("button", { name: "Go to next break" }).click();
+    await expect(timer).toContainText("5:00");
     await advance(page, 5 * 60);
     expect((await shownNotifications(page)).map((shown) => shown.title)).toEqual([
       "Pomodoro time is up",
@@ -127,7 +129,9 @@ test.describe("notifications when the time runs out", () => {
     await advance(page, 1);
     // Here it follows from a redraw, which React finishes a moment after the tick.
     await expect.poll(() => shownNotifications(page)).toEqual([INBOX_ZERO_TIME_UP]);
-    await advance(page, 30 * 60);
+    // Almost to the end of the break that follows, which has a notification of its own.
+    await expect(timerCard(page)).toContainText("5:00");
+    await advance(page, 5 * 60 - 1);
     expect(await shownNotifications(page)).toHaveLength(1);
   });
 
@@ -147,7 +151,20 @@ test.describe("notifications when the time runs out", () => {
     await timerCard(page).getByRole("button", { name: "Start timer" }).click();
     await advance(page, 26 * 60);
     await reloadApp(page);
-    await expect(timerCard(page)).toContainText("0:00");
+    await expect(timerCard(page)).toContainText("4:00");
+    await advance(page, 60);
+    expect(await shownNotifications(page)).toEqual([]);
+  });
+
+  test("time that ran out while the page was closed does not notify on opening it", async ({ page }) => {
+    await recordNotifications(page, { permission: "granted" });
+    await openApp(page);
+    await timerCard(page).getByRole("button", { name: "Start timer" }).click();
+    await advance(page, 60);
+    await page.goto("about:blank");
+    await advance(page, 60 * 60);
+    await page.goto("/");
+    await expect(timerCard(page)).toContainText("5:00");
     await advance(page, 60);
     expect(await shownNotifications(page)).toEqual([]);
   });
@@ -178,7 +195,7 @@ test.describe("permission to show notifications", () => {
     await timer.getByRole("button", { name: "Pause timer" }).click();
     await timer.getByRole("button", { name: "Start timer" }).click();
     await advance(page, 24 * 60);
-    await expect(timer).toContainText("0:00");
+    await expect(timer).toContainText("5:00");
     expect(await notificationRecord(page)).toEqual({ shown: [], timesAsked: 1 });
   });
 
@@ -188,7 +205,7 @@ test.describe("permission to show notifications", () => {
     const timer = timerCard(page);
     await timer.getByRole("button", { name: "Start timer" }).click();
     await advance(page, 25 * 60);
-    await expect(timer).toContainText("0:00");
+    await expect(timer).toContainText("5:00");
     await expect(timer).toContainText("State: running");
   });
 
@@ -207,7 +224,7 @@ test.describe("permission to show notifications", () => {
     const timer = timerCard(page);
     await timer.getByRole("button", { name: "Start timer" }).click();
     await advance(page, 25 * 60);
-    await expect(timer).toContainText("0:00");
+    await expect(timer).toContainText("5:00");
     await expect(timer).toContainText("State: running");
   });
 });

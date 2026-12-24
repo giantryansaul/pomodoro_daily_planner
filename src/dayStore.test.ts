@@ -216,6 +216,16 @@ describe("dayStore task placement", () => {
     expect(await status()).toBe("completed");
   });
 
+  it("reverting a pomodoro makes the break after it unfinished again, and no other break", async () => {
+    const taskId = await addAndPlace("Deep work", 2);
+    const [focus1, brk1, focus2, brk2] = await blocksOfTask(taskId);
+    for (const block of [focus1, brk1, focus2, brk2]) await dayStore.markBlockCompleted(DAY, block!.id);
+
+    await dayStore.revertBlockCompletion(DAY, focus1!.id);
+
+    expect((await blocksOfTask(taskId)).map((b) => b.status)).toEqual(["planned", "planned", "completed", "completed"]);
+  });
+
   it("renaming a task pomodoro relabels its focus blocks and leaves breaks as Break", async () => {
     const taskId = await addAndPlace("Deep work", 2);
     const [focus] = await blocksOfTask(taskId);

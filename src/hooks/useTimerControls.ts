@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { dayStore } from "../dayStore";
 import { PLANNER_DATE_ISO } from "../planner/constants";
-import { askToNotify } from "../notifications";
+import { askToNotify, showNotification } from "../notifications";
 import { useTimerClock } from "./useTimerClock";
-import { useTimeUpNotification } from "./useTimeUpNotification";
+import { useTimeUp } from "./useTimeUp";
 import {
   durationInSeconds,
   isNonPomodoroTimelineBlock,
@@ -37,9 +37,15 @@ export type UseTimerControlsArgs = {
   orderedTimeline: Block[];
   timer: TimerSession | null;
   setTimer: React.Dispatch<React.SetStateAction<TimerSession | null>>;
+  completeTimedOutBlock: (session: TimerSession) => Promise<void>;
 };
 
-export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerControlsArgs): UseTimerControlsResult {
+export function useTimerControls({
+  orderedTimeline,
+  timer,
+  setTimer,
+  completeTimedOutBlock,
+}: UseTimerControlsArgs): UseTimerControlsResult {
   const nowMs = useTimerClock(timer?.state === "running");
 
   const firstRunnableBlock = useMemo(
@@ -75,12 +81,22 @@ export function useTimerControls({ orderedTimeline, timer, setTimer }: UseTimerC
     return { variant, label, remainingSeconds, progressPercent, almostDone };
   }, [activeBlock, displayedBlock, nowMs, orderedTimeline, timer]);
 
-  useTimeUpNotification({
-    timeUpAtMs: timer && activeBlock ? timeUpAtMs(timer, durationInSeconds(activeBlock)) : null,
-    nowMs,
-    title: activeBlock?.blockType === "break" ? "Break time is up" : "Pomodoro time is up",
-    body: timerUi.label,
-  });
+  const activeTimeUpAtMs = timer && activeBlock ? timeUpAtMs(timer, durationInSeconds(activeBlock)) : null;
+  const activeIsBreak = activeBlock?.blockType === "break";
+  const activeLabel = timerUi.label;
+  const handleTimeUp = useCallback((ranOutWhileOpen: boolean): void => {
+    if (!timer) return;
+    // Before completing the block, which moves the timer on to the next one.
+    if (ranOutWhileOpen) {
+      showNotification(
+        activeIsBreak ? "Break time is up" : "Pomodoro time is up",
+        activeLabel,
+        `pomday-time-up-${activeTimeUpAtMs}`,
+      );
+    }
+    void completeTimedOutBlock(timer);
+  }, [activeIsBreak, activeLabel, activeTimeUpAtMs, completeTimedOutBlock, timer]);
+  useTimeUp({ timeUpAtMs: activeTimeUpAtMs, nowMs, onTimeUp: handleTimeUp });
 
   async function persistTimer(next: TimerSession): Promise<void> {
     await dayStore.upsertTimerSession(PLANNER_DATE_ISO, next);

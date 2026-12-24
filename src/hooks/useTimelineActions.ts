@@ -3,7 +3,6 @@ import { dayStore } from "../dayStore";
 import {
   blockEndMs,
   blockStartMs,
-  isNonPomodoroTimelineBlock,
   sortByStartTime,
 } from "../planner/blocks";
 import {
@@ -12,8 +11,7 @@ import {
   MIN_POMODORO,
   PLANNER_DATE_ISO,
 } from "../planner/constants";
-import { runSession } from "../planner/timerSession";
-import { clampRecurringPomosForUi, normalizeRecurring, recurringTaskEndFromStart } from "../planner/recurring";
+import { clampRecurringPomosForUi, recurringTaskEndFromStart } from "../planner/recurring";
 import type { FocusSessionMove } from "../planner/overlaps";
 import type { CalendarItem, RecurringItemTimed, TimelineEditDraft } from "../planner/types";
 import { addMinutesIso, clampEventEndTime, isoAtPlannerDayTime, timeInputFromIso } from "../planner/time";
@@ -23,14 +21,13 @@ import type { ScheduleBlock as Block, TimerSession } from "../types";
 import { itemSpanMinutes, movedStartIso } from "../planner/calendarItemLayout";
 
 export type UseTimelineActionsArgs = {
-  orderedTimeline: Block[];
   recurring: RecurringItemTimed[];
   setRecurring: React.Dispatch<React.SetStateAction<RecurringItemTimed[]>>;
   setTimeline: React.Dispatch<React.SetStateAction<Block[]>>;
   dayEndTime: string;
-  timer: TimerSession | null;
   setTimer: React.Dispatch<React.SetStateAction<TimerSession | null>>;
   playBlock: (blockId: string) => Promise<void>;
+  completeBlock: (blockId: string) => Promise<void>;
   refreshTasksFromStore: () => Promise<void>;
   refreshEventsFromStore: () => Promise<void>;
   refreshTimelineAndRelated: (setTimer: React.Dispatch<React.SetStateAction<TimerSession | null>>) => Promise<void>;
@@ -52,14 +49,13 @@ export type UseTimelineActionsResult = {
 };
 
 export function useTimelineActions({
-  orderedTimeline,
   recurring,
   setRecurring,
   setTimeline,
   dayEndTime,
-  timer,
   setTimer,
   playBlock,
+  completeBlock,
   refreshTasksFromStore,
   refreshEventsFromStore,
   refreshTimelineAndRelated,
@@ -71,34 +67,6 @@ export function useTimelineActions({
     setEditingTimelineBlockId(null);
     setTimelineEditDraft({ label: "", startTime: "", endTime: "" });
   }, []);
-
-  const completeBlock = useCallback(async (blockId: string): Promise<void> => {
-    const targetBlock = orderedTimeline.find((block) => block.id === blockId);
-    if (!targetBlock || targetBlock.status === "completed") return;
-    await dayStore.markBlockCompleted(PLANNER_DATE_ISO, blockId);
-    await refreshTasksFromStore();
-    const [timelineData, recurringData, timerData] = await Promise.all([
-      dayStore.getTimeline(PLANNER_DATE_ISO),
-      dayStore.getRecurring(PLANNER_DATE_ISO),
-      dayStore.getTimerSession(PLANNER_DATE_ISO),
-    ]);
-    const refreshed = sortByStartTime(timelineData.blocks);
-    setTimeline(refreshed);
-    setRecurring(normalizeRecurring(recurringData.recurring));
-
-    let session = timerData.session;
-    if (timer && timer.activeBlockId === blockId) {
-      const currentIndex = refreshed.findIndex((block) => block.id === blockId);
-      const nextBlock = refreshed
-        .slice(currentIndex + 1)
-        .find((block) => !isNonPomodoroTimelineBlock(block) && block.status !== "completed");
-      session = nextBlock
-        ? runSession(timerData.session, nextBlock.id, Date.now())
-        : { ...timerData.session, activeBlockId: null, state: "completed", startedAt: null, elapsedSeconds: 0 };
-      await dayStore.upsertTimerSession(PLANNER_DATE_ISO, session);
-    }
-    setTimer(session);
-  }, [orderedTimeline, refreshTasksFromStore, setRecurring, setTimeline, setTimer, timer]);
 
   const revertBlockFromCalendar = useCallback(async (blockId: string): Promise<void> => {
     const { ok } = await dayStore.revertBlockCompletion(PLANNER_DATE_ISO, blockId);
