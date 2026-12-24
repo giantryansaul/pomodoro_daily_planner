@@ -19,23 +19,29 @@ describe("fitBlockActions", () => {
     expect(fitBlockActions(380, TASK)).toEqual({ showBreakTime: false, stacked: true, inline: TASK, menu: [] });
   });
 
-  it("moves what still does not fit into the menu, least used first", () => {
-    const fit = fitBlockActions(202, TASK);
-    expect(fit.inline).toEqual(["break", "play", "complete"]);
-    expect(fit.menu).toEqual(["repeat", "back", "delete", "edit"]);
+  it("moves what still does not fit into the menu, the break first", () => {
+    const fit = fitBlockActions(320, TASK);
+    expect(fit.inline).toEqual(["play", "complete", "repeat", "back", "edit"]);
+    expect(fit.menu).toEqual(["break", "delete"]);
   });
 
-  it("keeps the break and Play on the smallest phone", () => {
-    const fit = fitBlockActions(172, RECURRING);
-    expect(fit.inline).toEqual(["break", "play"]);
-    expect(fit.menu).toEqual(["complete", "repeat", "delete", "edit"]);
+  it("leaves most of a phone's block to the name, with Play and the menu beside it", () => {
+    for (const width of [172, 187, 202]) {
+      const fit = fitBlockActions(width, RECURRING);
+      expect(fit.inline).toEqual(["play"]);
+      expect(fit.menu).toEqual(["break", "complete", "repeat", "delete", "edit"]);
+    }
   });
 
-  it("does not use the menu for an event whose few buttons fit", () => {
-    expect(fitBlockActions(172, EVENT)).toEqual({ showBreakTime: false, stacked: true, inline: EVENT, menu: [] });
+  it("adds Complete on a larger phone", () => {
+    expect(fitBlockActions(242, RECURRING).inline).toEqual(["play", "complete"]);
   });
 
-  it("keeps only Play beside the menu when two blocks share a phone's width", () => {
+  it("gives an event's name the same room", () => {
+    expect(fitBlockActions(172, EVENT)).toEqual({ showBreakTime: false, stacked: true, inline: ["edit"], menu: ["repeat", "delete"] });
+  });
+
+  it("keeps Play beside the menu when two blocks share a phone's width", () => {
     const fit = fitBlockActions(113, TASK);
     expect(fit.inline).toEqual(["play"]);
     expect(fit.menu).toEqual(["break", "complete", "repeat", "back", "delete", "edit"]);

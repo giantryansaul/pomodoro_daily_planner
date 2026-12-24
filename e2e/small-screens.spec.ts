@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { addTaskToList, blockTimeRange, calendarBlocks, dayCalendar, openApp, taskRow } from "./support/app";
+import { addTaskToList, blockTimeRange, calendarBlocks, dayCalendar, openApp, taskRow, timerCard } from "./support/app";
 
 const PHONE_WIDTHS = [360, 375, 390, 414, 430];
 
@@ -44,7 +44,8 @@ test.describe("small screens", () => {
           const name = await block.getByText(label, { exact: true }).boundingBox();
           const buttons = await Promise.all((await block.getByRole("button").all()).map((button) => button.boundingBox()));
           if (!box || !name) throw new Error(`"${label}" is not visible`);
-          expect(name.width).toBeGreaterThan(35);
+          // Room for most of a name; "Exercise" and "Lunch" are shorter than this.
+          expect(name.width).toBeGreaterThan(label === "Write report" ? 90 : 35);
           expect(buttons.length).toBeGreaterThan(0);
           for (const button of buttons) {
             if (!button) throw new Error(`A button on "${label}" is not visible`);
@@ -56,16 +57,26 @@ test.describe("small screens", () => {
     });
   }
 
-  test("the break is its coffee button, without the time", async ({ page }) => {
+  test("the break moves into the menu, and plays from there", async ({ page }) => {
+    const block = calendarBlocks(page, "Exercise");
+    await expect(moreButton(block, "Exercise")).toBeVisible();
+    await expect(block.getByRole("button", { name: "Play break" })).toHaveCount(0);
+    const menu = await openMenu(page, block, "Exercise");
+    await menu.getByRole("button", { name: "Play break" }).tap();
+    await expect(timerCard(page)).toContainText("5:00");
+  });
+
+  test("with a little more room the break is its coffee button, without the time", async ({ page }) => {
+    await page.setViewportSize({ width: 600, height: 812 });
     const block = calendarBlocks(page, "Inbox zero");
-    await expect(block.getByRole("button", { name: "Play break" })).toBeVisible();
     await expect(block.getByText("07:25 AM", { exact: true })).toHaveCount(0);
+    await expect(block.getByRole("button", { name: "Play break" })).toBeVisible();
   });
 
   test("the menu holds the buttons that do not fit", async ({ page }) => {
     const block = await placeTask(page, "Write report");
     const menu = await openMenu(page, block, "Write report");
-    await expect(menu.getByRole("button")).toHaveText(["Complete", "Make recurring", "Back to list", "Delete task", "Edit"]);
+    await expect(menu.getByRole("button")).toHaveText(["Play break", "Complete", "Make recurring", "Back to list", "Delete task", "Edit"]);
     for (const button of await menu.getByRole("button").all()) await expect(button).toBeInViewport({ ratio: 1 });
   });
 

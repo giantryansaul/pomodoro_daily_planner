@@ -12,7 +12,7 @@ export type BlockFit = {
 };
 
 /** Who keeps a place on the block when there is not room for every button. */
-const PRIORITY: BlockActionId[] = ["play", "break", "complete", "edit", "repeat", "back", "delete"];
+const PRIORITY: BlockActionId[] = ["play", "complete", "edit", "repeat", "back", "delete", "break"];
 
 // Sizes in px, matching `.calendar-block` and `.calendar-block-narrow` in index.css.
 const ONE_LINE_FRAME = 23;
@@ -22,9 +22,8 @@ const ONE_LINE_BREAK_BUTTON = 47;
 const BREAK_TIME = 67;
 const STACKED_FRAME = 15.6;
 const STACKED_BUTTON = 27.2;
-/** Least width a stacked name should get before buttons give way to it. */
-const STACKED_NAME = 60;
-const STACKED_NAME_SHARE = 0.35;
+/** Least width a stacked name should get before buttons give way to it: most of a two-word name. */
+const STACKED_NAME = 120;
 /** What the name may shrink to so that one button can stay beside the menu. */
 const STACKED_NAME_SMALLEST = 40;
 
@@ -37,7 +36,7 @@ export function calendarBlockWidth(gridWidth: number | null, laneCount: number):
 
 /**
  * Fits a block's buttons to its width. As room runs out, first the break loses its time, then the name goes over
- * the time, then buttons move into the menu.
+ * the time, then buttons move into the menu, the break's first.
  */
 export function fitBlockActions(blockWidth: number | null, actions: BlockActionId[]): BlockFit {
   if (blockWidth === null) return { showBreakTime: true, stacked: false, inline: actions, menu: [] };
@@ -52,7 +51,7 @@ export function fitBlockActions(blockWidth: number | null, actions: BlockActionI
   }
 
   const placesBeside = (nameWidth: number) => Math.floor((blockWidth - STACKED_FRAME - nameWidth) / STACKED_BUTTON);
-  let places = placesBeside(Math.max(STACKED_NAME, blockWidth * STACKED_NAME_SHARE));
+  let places = placesBeside(STACKED_NAME);
   if (places < 2) places = Math.min(2, placesBeside(STACKED_NAME_SMALLEST));
 
   // A menu holding a single button would take the same place as the button itself.
