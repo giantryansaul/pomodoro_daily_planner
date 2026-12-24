@@ -10,6 +10,8 @@ import {
 } from "./calendarItemLayout";
 import { HOUR_HEIGHT_PX, MIN_EVENT_DURATION_MIN } from "./constants";
 import { IconActionButton } from "./IconActionButton";
+import { BlockActions, type BlockAction } from "./dayCalendar/BlockActions";
+import { calendarBlockWidth, fitBlockActions } from "./dayCalendar/blockFit";
 import type { CalendarBoundsRect, CalendarItem, TimelineEditDraft } from "./types";
 import { blockClass, calendarDeleteActionLabel, isNonPomodoroTimelineBlock, showsBackToList } from "./blocks";
 import { slotOffersAddTask } from "./calendar";
@@ -17,6 +19,7 @@ import { FOCUS_MINUTES } from "./placement";
 import { addMinutesIso, clampEventEndTime, formatHourLabelPlanner, formatMinutesToHhmm, formatTime, parseHhmmToMinutes } from "./time";
 import { useCalendarEventResize } from "./dayCalendar/useCalendarEventResize";
 import { useCalendarMoveDrag } from "./dayCalendar/useCalendarMoveDrag";
+import { useElementWidth } from "./dayCalendar/useElementWidth";
 import { useEmptySlotPopover } from "./dayCalendar/useEmptySlotPopover";
 
 /** DOM id of a calendar item, so other parts of the page can scroll to it. */
@@ -112,6 +115,7 @@ export function DayCalendar({
   } = actions;
 
   const interactionsDisabled = Boolean(editingTimelineBlockId);
+  const gridWidth = useElementWidth(calendarGridRef);
 
   const { calendarMoveDrag, beginCalendarBlockMove } = useCalendarMoveDrag({
     calendarGridRef,
@@ -139,6 +143,104 @@ export function DayCalendar({
     calendarItems,
     disabled: interactionsDisabled || calendarMoveDrag != null || calendarResize != null || listDragActive,
   });
+
+  /** What can be done to a block, in the order its buttons are drawn. */
+  const actionsFor = (item: CalendarItem, isImported: boolean): BlockAction[] => {
+    const { block, breakBlock } = item;
+    const list: BlockAction[] = [];
+    if (breakBlock) {
+      list.push({
+        id: "break",
+        icon: <Coffee size={16} aria-hidden="true" />,
+        ariaLabel: "Play break",
+        title: "Play break",
+        menuLabel: "Play break",
+        disabled: breakBlock.status === "completed",
+        run: () => onPlayBlock(breakBlock.id),
+      });
+    }
+    if (!isNonPomodoroTimelineBlock(block)) {
+      list.push({
+        id: "play",
+        icon: <Play size={16} aria-hidden="true" />,
+        ariaLabel: `Play ${block.label}`,
+        title: "Play",
+        menuLabel: "Play",
+        menuAriaLabel: `Play ${block.label}`,
+        disabled: block.status === "completed",
+        run: () => onPlayBlock(block.id),
+      });
+      list.push(
+        block.status === "completed"
+          ? {
+              id: "complete",
+              icon: <RotateCcw size={16} aria-hidden="true" />,
+              ariaLabel: `Undo complete ${block.label}`,
+              title: "Undo",
+              menuLabel: "Undo complete",
+              menuAriaLabel: `Undo complete ${block.label}`,
+              run: () => onRevertBlock(block.id),
+            }
+          : {
+              id: "complete",
+              icon: <Check size={16} aria-hidden="true" />,
+              ariaLabel: `Complete ${block.label}`,
+              title: "Completed",
+              menuLabel: "Complete",
+              menuAriaLabel: `Complete ${block.label}`,
+              run: () => onCompleteBlock(block.id),
+            },
+      );
+    }
+    if (block.blockType === "break" || editingTimelineBlockId === block.id) return list;
+
+    if (!isImported) {
+      const isRecurring = Boolean(block.sourceDailyRecurringId) || block.blockType === "recurring_event";
+      list.push({
+        id: "repeat",
+        icon: <Repeat size={16} aria-hidden="true" />,
+        className: `calendar-icon-btn${isRecurring ? " calendar-repeat-on" : ""}`,
+        ariaLabel: "Recurring",
+        title: "Mark as recurring for future days, or turn off if already recurring",
+        menuLabel: isRecurring ? "Stop recurring" : "Make recurring",
+        pressed: isRecurring,
+        run: () => onCalendarRepeatClick(block),
+      });
+    }
+    if (showsBackToList(block)) {
+      list.push({
+        id: "back",
+        icon: <Undo2 size={16} aria-hidden="true" />,
+        className: "calendar-icon-btn",
+        ariaLabel: "Back to list",
+        title: "Back to list",
+        menuLabel: "Back to list",
+        run: () => onMoveTaskBackToList(block.sourceTaskId as string),
+      });
+    }
+    list.push({
+      id: "delete",
+      icon: <Trash2 size={16} aria-hidden="true" />,
+      className: "calendar-icon-btn",
+      ariaLabel: calendarDeleteActionLabel(block),
+      title: calendarDeleteActionLabel(block),
+      menuLabel: calendarDeleteActionLabel(block),
+      run: () => onRemoveCalendarBlock(block),
+    });
+    if (!isImported) {
+      list.push({
+        id: "edit",
+        icon: <Pencil size={16} aria-hidden="true" />,
+        className: "calendar-icon-btn",
+        ariaLabel: `Edit ${block.label}`,
+        title: "Edit",
+        menuLabel: "Edit",
+        menuAriaLabel: `Edit ${block.label}`,
+        run: () => onBeginTimelineEdit(block),
+      });
+    }
+    return list;
+  };
 
   return (
     <div
@@ -250,16 +352,15 @@ export function DayCalendar({
             && !isImported
             && editingTimelineBlockId !== block.id;
           const isRecurringBlock = Boolean(block.sourceDailyRecurringId) || block.blockType === "recurring_event";
-          const repeatActive = isRecurringBlock;
-          // Sharing the width with what it overlaps, so there is only room for the essentials.
-          const isNarrow = item.laneCount > 1 && editingTimelineBlockId !== block.id;
+          const blockActions = actionsFor(item, isImported);
+          const fit = fitBlockActions(calendarBlockWidth(gridWidth, item.laneCount), blockActions.map((action) => action.id));
           const itemClassName = `${blockClass(block)}${item.kind === "focus-session" ? " calendar-block-session" : ""}${
             isActive ? " active" : ""
           }${editingTimelineBlockId === block.id ? " editing" : ""}${showResize ? " calendar-block-resizable" : ""}${
             isRecurringBlock ? " calendar-block-is-recurring" : ""
           }${conflictItemIds?.has(item.id) ? " calendar-block-conflict" : ""}${
             isImported ? " calendar-block-imported" : ""
-          }${isNarrow ? " calendar-block-narrow" : ""}`;
+          }${fit.stacked ? " calendar-block-narrow" : ""}`;
 
           return (
             <div
@@ -292,106 +393,12 @@ export function DayCalendar({
                     </strong>
                     {editingTimelineBlockId !== block.id && <span>{block.label}</span>}
                   </div>
-                  <div className="calendar-actions">
-                    {item.breakBlock && (
-                      <div className="calendar-break-segment calendar-break-segment-inline">
-                        {!isNarrow && <span>{formatTime(previewRange.endIso)}</span>}
-                        <IconActionButton
-                          ariaLabel="Play break"
-                          title="Play break"
-                          stopPointerPropagation
-                          disabled={item.breakBlock.status === "completed"}
-                          onPress={() => onPlayBlock(item.breakBlock!.id)}
-                        >
-                          <Coffee size={16} aria-hidden="true" />
-                        </IconActionButton>
-                      </div>
-                    )}
-                    {!isNonPomodoroTimelineBlock(block) && (
-                      <>
-                        <IconActionButton
-                          className="calendar-action-play"
-                          ariaLabel={`Play ${block.label}`}
-                          title="Play"
-                          stopPointerPropagation
-                          disabled={block.status === "completed"}
-                          onPress={() => onPlayBlock(block.id)}
-                        >
-                          <Play size={16} aria-hidden="true" />
-                        </IconActionButton>
-                        {block.status === "completed" ? (
-                          <IconActionButton
-                            ariaLabel={`Undo complete ${block.label}`}
-                            title="Undo"
-                            stopPointerPropagation
-                            onPress={() => onRevertBlock(block.id)}
-                          >
-                            <RotateCcw size={16} aria-hidden="true" />
-                          </IconActionButton>
-                        ) : (
-                          <IconActionButton
-                            ariaLabel={`Complete ${block.label}`}
-                            title="Completed"
-                            stopPointerPropagation
-                            onPress={() => onCompleteBlock(block.id)}
-                          >
-                            <Check size={16} aria-hidden="true" />
-                          </IconActionButton>
-                        )}
-                      </>
-                    )}
-                    {block.blockType !== "break" && editingTimelineBlockId !== block.id && (
-                      <>
-                        {(block.blockType === "focus" || block.blockType === "fixed_event" || block.blockType === "recurring_event") && (
-                          <>
-                            {!isImported && (
-                            <IconActionButton
-                              className={`calendar-icon-btn calendar-action-in-list${repeatActive ? " calendar-repeat-on" : ""}`}
-                              ariaLabel="Recurring"
-                              title="Mark as recurring for future days, or turn off if already recurring"
-                              stopPointerPropagation
-                              ariaPressed={repeatActive}
-                              onPress={() => onCalendarRepeatClick(block)}
-                            >
-                              <Repeat size={16} aria-hidden="true" />
-                            </IconActionButton>
-                            )}
-                            {showsBackToList(block) && (
-                              <IconActionButton
-                                className="calendar-icon-btn"
-                                ariaLabel="Back to list"
-                                title="Back to list"
-                                stopPointerPropagation
-                                onPress={() => onMoveTaskBackToList(block.sourceTaskId as string)}
-                              >
-                                <Undo2 size={16} aria-hidden="true" />
-                              </IconActionButton>
-                            )}
-                            <IconActionButton
-                              className="calendar-icon-btn calendar-action-in-list"
-                              ariaLabel={calendarDeleteActionLabel(block)}
-                              title={calendarDeleteActionLabel(block)}
-                              stopPointerPropagation
-                              onPress={() => onRemoveCalendarBlock(block)}
-                            >
-                              <Trash2 size={16} aria-hidden="true" />
-                            </IconActionButton>
-                          </>
-                        )}
-                        {!isImported && (
-                        <IconActionButton
-                          className="calendar-icon-btn"
-                          ariaLabel={`Edit ${block.label}`}
-                          title="Edit"
-                          stopPointerPropagation
-                          onPress={() => onBeginTimelineEdit(block)}
-                        >
-                          <Pencil size={16} aria-hidden="true" />
-                        </IconActionButton>
-                        )}
-                      </>
-                    )}
-                  </div>
+                  <BlockActions
+                    blockLabel={block.label}
+                    actions={blockActions}
+                    fit={fit}
+                    breakTime={formatTime(previewRange.endIso)}
+                  />
                 </div>
                 {block.blockType !== "break" && editingTimelineBlockId === block.id && (
                   <div

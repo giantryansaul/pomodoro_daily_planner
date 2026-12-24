@@ -70,6 +70,7 @@ Run via `npm run test:e2e` (Playwright, Chromium). Specs live in [`e2e/`](../e2e
 | `completion.spec.ts` | Complete and undo from the list and the calendar, the timer moving on, persistence. |
 | `conflicts.spec.ts` | The overlap message, red outlines, room for the task's name side by side, moving a task to free time, removing it from the calendar, overlaps left for the person to fix. |
 | `drag-resize.spec.ts` | Dragging an event to a new time, five-minute marks, resizing by its bottom edge. |
+| `small-screens.spec.ts` | Phone widths from 360 to 430px: no sideways scrolling, every button inside its block and clear of the name, the "More actions" menu for buttons that do not fit. |
 | `options.spec.ts` | Themes, closing the panel, Reset day, Clear day. |
 | `calendar-import.spec.ts` | Importing an `.ics`, locked imported events, re-import, remove, bad files. |
 | `persistence.spec.ts` | Reload keeps tasks and events; a new browser profile starts from defaults. |
@@ -88,7 +89,7 @@ Still manual:
 - How a notification looks and sounds on the desktop, and the browser's own permission prompt (the automated tests stand in for both).
 - How the app looks: layout, spacing and colour in each theme.
 - Real Google Calendar exports (the automated test uses a small hand-written `.ics`).
-- Browsers other than Chromium, and small screens.
+- Browsers other than Chromium, and real phones (the automated tests emulate one in Chromium).
 
 ## Acceptance checklist before feature handoff
 
