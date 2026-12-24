@@ -989,9 +989,14 @@ ol {
   box-shadow: inset 0 0 0 3px var(--planning-accent);
 }
 
-/* Side by side with what it overlaps: name over time, and smaller buttons, so nothing is painted over. */
+/* No room for one line (see blockFit.ts, which knows these sizes): name over time, and smaller buttons. */
 .calendar-block-narrow {
-  container-type: inline-size;
+  padding-right: 0.35rem;
+  padding-left: 0.35rem;
+}
+
+.calendar-block-narrow .calendar-block-header {
+  gap: 0.25rem;
 }
 
 .calendar-block-narrow .calendar-title-row {
@@ -1032,18 +1037,37 @@ ol {
   border: none;
 }
 
-/* Three or more side by side: the name matters more than buttons the task list also has. */
-@container (max-width: 260px) {
-  .calendar-block-session .calendar-action-in-list {
-    display: none;
-  }
+/* The actions a block has no room for. Fixed to the window, because the block clips what overflows it. */
+.calendar-actions-menu {
+  position: fixed;
+  z-index: 70;
+  min-width: 11rem;
+  max-width: calc(100vw - 1rem);
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgb(var(--shadow-rgb) / 18%);
 }
 
-/* Small screens: room for the name and Play only. The rest comes back once the overlap is cleared. */
-@container (max-width: 170px) {
-  .calendar-block-session .calendar-actions > :not(.calendar-action-play) {
-    display: none;
-  }
+.calendar-actions-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+}
+
+.calendar-actions-menu button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .calendar-block.editing {
@@ -1662,6 +1686,8 @@ ol {
   .timeline-timer-sticky,
   .editing-timer-rail {
     position: static;
+    /* The column's own width, not its content's: the add-task form would push it past the screen. */
+    align-self: stretch;
   }
 
   .add-card,
